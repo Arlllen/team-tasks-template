@@ -1,0 +1,1849 @@
+/* ============================================================
+   Team Tasks app layer (TT-02), linked after tokens.css, chrome.css and
+   arm-a.css. The mockup is static: its states are data-* attributes. A real
+   page needs a few more things, and only those live here:
+   - :hover / :focus-visible twins of the mockup's [data-hovered] /
+     [data-focus-visible] states, cursors;
+   - a real phone viewport instead of the kit's 390 px device on a stage;
+   - overlays that stay in view on a scrolled page (the drawer body and the
+     dialog are sticky inside their absolute boxes; only TT-20b's lightbox is position: fixed);
+   - controls the mockup draws but does not run: popovers, the hidden native
+     date input, inline editors, the toast;
+   - the Done celebration (owner's contract addition, 2026-09-23);
+   - TT-23 (owner's first list): the calm accent instead of gradient fills,
+     column alignment, the new-task row as the table's first row, the drawer's
+     labelled fields, our own date picker.
+   Tokens only; raw px only for structural geometry, each commented.
+   ============================================================ */
+
+/* ---------- the real page ---------- */
+html { color-scheme: dark; } /* TT-25: the browser draws scrollbars, native menus and form chrome for a dark page */
+/* TT-31 / TT-47: the text size (the gear menu) changes the TEXT, not the layout (owner's veto on TT-31,
+   which scaled the root and with it every rem token, like browser zoom). The root is a fixed 16 px at
+   every step, whatever the browser's own font setting (TT-31 review S1), so the rem tokens are fixed
+   lengths; the step moves --text-scale (prefs.js TEXT_SCALE), which only the type tokens (--fs-*) read.
+   js/boot.js sets data-text before the first paint. The body keeps its --fs-body (chrome.css also put
+   it on html, which made 1rem 14 px). */
+html { font-size: 16px; } /* structural: the root, the same at every text step */
+:root[data-text="large"] { --text-scale: 1.125; } /* the Large text: the type tokens x 1.125 */
+:root[data-text="larger"] { --text-scale: 1.25; } /* the Larger text: the type tokens x 1.25 */
+/* TT-47: letters that are part of a picture keep their pixels at every step, as the picture does: the
+   initials inside the 24 px avatar disc (chrome.css gives them --fs-caption); the RU switcher's pig
+   (a flag) is pinned where it is drawn, below */
+.tt-disc { font-size: 0.6875rem; } /* 11 px: the avatar's initials */
+.tt-frame[data-frame="board"] .tt-topbar { z-index: calc(var(--z-drawer) + 10); } /* the bar stays above the drawer on a scrolled page */
+.tt-frame[data-frame="mobile"] {
+  box-sizing: border-box;
+  width: auto;
+  flex: none;
+  min-height: 100vh;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  overflow-x: clip;
+}
+.tt-frame[data-frame="mobile"] .tt-page { overflow-x: clip; }
+
+/* ---------- cursors and interaction twins ---------- */
+.surface-slot .tt-pill, .surface-slot .tt-tab, .surface-slot .tt-table tbody tr,
+.surface-slot .tt-opt, .surface-slot .tt-block, .surface-slot [data-edit],
+.surface-slot [data-menu-anchor], .surface-slot button, .surface-slot select,
+.tt-lang, .tt-link, .tt-logo { cursor: pointer; }
+.surface-slot button:disabled { cursor: default; color: var(--w-text-3); }
+
+.surface-slot .tt-action:hover, .surface-slot .tt-remove:hover { text-decoration: underline; }
+.surface-slot .tt-delete a:hover { color: var(--w-text); text-decoration: underline; }
+.surface-slot .tt-pill:where(:not([data-selected])):hover { color: var(--text); }
+.surface-slot .tt-tab:hover { color: var(--text); }
+.surface-slot .tt-table tbody tr:where(:not([data-selected])):hover td { background: var(--w-surface-2); }
+/* TT-28 (UX round 1, F13): a hovered task row also draws a 2 px left edge in the strong hairline (the
+   tint alone is 1.12:1); the selected row keeps its --text-2 edge (arm-a.css) */
+.surface-slot .tt-table tbody tr:where([data-id], .tt-context-row):where(:not([data-selected])):hover td:first-child { border-left-color: var(--w-hairline-strong); }
+.surface-slot .tt-opt:where(:not([data-selected])):hover { background: var(--w-surface-2); }
+/* TT-37: a hovered option of the status menu darkens its block one Asana step (the hover tokens);
+   the table cell has no hover of its own (the row's tint and edge say it) */
+.surface-slot .tt-pop-status .tt-opt:hover .tt-status-block[data-status="not-started"] { background: var(--status-not-started-hover); }
+.surface-slot .tt-pop-status .tt-opt:hover .tt-status-block[data-status="working"] { background: var(--status-working-hover); }
+.surface-slot .tt-pop-status .tt-opt:hover .tt-status-block[data-status="stuck"] { background: var(--status-stuck-hover); }
+.surface-slot .tt-pop-status .tt-opt:hover .tt-status-block[data-status="done"] { background: var(--status-done-hover); }
+.surface-slot .tt-pop-status .tt-opt:hover .tt-status-block[data-status="repeating"] { background: var(--status-repeating-hover); }
+.surface-slot .tt-block:hover { background: var(--w-surface-2); }
+.tt-lang:hover { color: var(--text); }
+.tt-link:hover { color: var(--text); text-decoration: underline; }
+/* TT-33 (F12d): the phone bar's "Log out" is a whole-bar-tall tap target (--hit-min), the bar's 12 px
+   gap from the items before it (it was 35 x 20 right next to the avatar) */
+.tt-frame[data-frame="mobile"] .tt-topbar .tt-link { display: inline-flex; align-items: center; min-height: var(--hit-min); padding: 0 var(--sp-1); margin: 0; }
+
+/* TT-33 (UX round 2, F16: "focus rings come in three shapes"): ONE ring everywhere, the table cell's:
+   2 px, --focus, drawn inside the element's edge (offset -2 px), following the element's radius. Where
+   a box hugs its glyphs (a text link, a text trigger), it gets a little room around the text below
+   (padding with a matching negative margin, so no text moves) and the ring clears the glyphs. */
+.surface-slot :focus-visible,
+.tt-toast :focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); }
+.surface-slot [data-focus-visible] { outline-offset: calc(-1 * var(--focus-w)); } /* the dialogs' first button (arm-a.css drew it outside) */
+.tt-lang:focus-visible, .tt-link:focus-visible, .tt-logo:focus-visible {
+  outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); border-radius: var(--r-1);
+}
+/* the room around the text of a text-only control (the ring's 2 px plus 2 px of air) */
+.surface-slot :where(.tt-tab, .tt-action, .tt-add-person, .tt-date-trigger, .tt-show-all, .tt-retry, .tt-back, .tt-piece-title),
+.surface-slot .tt-drawer .tt-remove, .surface-slot .tt-delete a, .surface-slot .tt-block .tt-title,
+.surface-slot .tt-drawer-title > .tt-edit-trigger, .surface-slot .tt-fields dd > .tt-edit-trigger,
+.tt-toast .tt-undo, .tt-topbar .tt-link, .tt-topbar .tt-logo {
+  padding-left: var(--sp-1); padding-right: var(--sp-1); margin-left: calc(-1 * var(--sp-1)); margin-right: calc(-1 * var(--sp-1));
+}
+.surface-slot .tt-drawer-title > .tt-edit-trigger, .surface-slot .tt-fields dd > .tt-edit-trigger, .surface-slot .tt-drawer .tt-remove,
+.surface-slot .tt-delete a, .surface-slot .tt-action, .surface-slot .tt-add-person, .surface-slot .tt-show-all, .surface-slot .tt-retry, .tt-toast .tt-undo, .tt-topbar .tt-link {
+  padding-top: calc(var(--sp-1) / 2); padding-bottom: calc(var(--sp-1) / 2); /* inline boxes: the vertical padding moves nothing */
+}
+.surface-slot .tt-drawer-title > .tt-edit-trigger { border-radius: var(--r-1); }
+.tt-topbar .tt-logo { padding-top: var(--sp-1); padding-bottom: var(--sp-1); margin-top: calc(-1 * var(--sp-1)); margin-bottom: calc(-1 * var(--sp-1)); } /* the Q mark fills the logo's height */
+/* the description (read view) is a block: room on every side, its last paragraph's margin kept inside */
+.surface-slot .tt-desc > .tt-edit-trigger { padding: var(--sp-1) var(--sp-2); margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-2)); border-radius: var(--r-1); }
+.surface-slot .tt-desc > .tt-md > :last-child { margin-bottom: 0; }
+/* on a pastel status fill the ring is the fill's ink, wherever the block is (TT-37's table rule; the
+   drawer, the pieces list and the phone card now draw it inside the block too) */
+.surface-slot .tt-status-block[data-status="working"]:focus-visible { outline-color: var(--status-working-ink); }
+.surface-slot .tt-status-block[data-status="stuck"]:focus-visible { outline-color: var(--status-stuck-ink); }
+.surface-slot .tt-status-block[data-status="done"]:focus-visible { outline-color: var(--status-done-ink); }
+.surface-slot .tt-status-block[data-status="repeating"]:focus-visible { outline-color: var(--status-repeating-ink); }
+/* TT-25: a focused table cell wears its ring on the CELL (2 px inset in the 40 px row), never across
+   its text: the fold or the title link inside is what takes the focus, the td draws the ring (the
+   old ring on the fold ran through the glyphs, and the title's was clipped by the fold). On a
+   status fill the ring is the fill's ink: TT-25 did it for the orange Working fill (a light ring
+   was 2.3:1 there); since TT-37 Working, Stuck and Done are Asana's pastels, where a light ring is
+   1.6-2.2:1 and the ink 8.6-11.9:1, so those three cells wear it. TT-40 (owner's veto): Not started
+   is back on its dark fill, where the near-white ring reads at 10.4:1 (its own light ink would be
+   6.1:1), so that cell keeps the near-white ring, as before TT-37. Only the table cell gets the ink
+   ring, because only its ring is INSET (drawn on the fill): the drawer's and the phone sheet's
+   status block draw theirs OUTSIDE the block, on the dark surface, so they keep the near-white
+   ring (ink there would be 1.1:1; review of TT-25, MF1). */
+.surface-slot .tt-table .tt-fold:focus-visible,
+.surface-slot .tt-table .tt-title:focus-visible { outline: none; }
+.surface-slot .tt-table td:has(> .tt-fold:focus-visible),
+.surface-slot .tt-table td:has(> .tt-fold > .tt-title:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); }
+.surface-slot .tt-table td.tt-cell-status[data-status="working"]:has(> .tt-fold:focus-visible) { outline-color: var(--status-working-ink); }
+.surface-slot .tt-table td.tt-cell-status[data-status="stuck"]:has(> .tt-fold:focus-visible) { outline-color: var(--status-stuck-ink); }
+.surface-slot .tt-table td.tt-cell-status[data-status="done"]:has(> .tt-fold:focus-visible) { outline-color: var(--status-done-ink); }
+.surface-slot .tt-table td.tt-cell-status[data-status="repeating"]:has(> .tt-fold:focus-visible) { outline-color: var(--status-repeating-ink); }
+
+/* ---------- owner review (2026-09-23): hierarchy, creation, context ----------
+   Titles carry the most weight in a row; the filled status cell is a signal,
+   not a wall (a narrower column, Not Started muted in tokens.css); creating a
+   task happens in the table's first row (TT-23); a context line names the view. */
+/* TT-47: a column whose text fills it at Normal widens with its text at the larger steps (the rest of
+   the table keeps its pixels; the title column gives the room, as it does beside the drawer), so no
+   status, date or people cell is cut at any step (TT-28's guarantee beside the drawer included). The
+   width is the cell's fixed padding plus the text's room at Normal measured in the cell's own type
+   (--fs-* / its px at Normal): Status 24 + 16 + 80 ("Не розпочато" is 78 px at 12 px), 120 / 130 / 140 px;
+   Deadline 24 + 116 ("20.09 прострочено" is 113 px at 14 px), 140 / 154.5 / 169 px. People keeps
+   260 px: the widest names at Larger ("Anna Kh., Taras +1", 146 px) and two discs still fit. */
+.surface-slot .tt-col-status { width: max(var(--status-block-w), calc(2 * var(--cell-x) + 2 * var(--sp-2) + var(--fs-meta) / 12 * 80)); /* 120 px at Normal (Arm A had 150) */ }
+/* TT-31: Arm A's column widths and header row (arm-a.css, verbatim px) in rem, fixed lengths since TT-47 */
+.surface-slot .tt-col-people { width: 16.25rem; /* 260 px */ }
+.surface-slot .tt-col-date { width: calc(2 * var(--cell-x) + var(--fs-body) / 14 * 116); /* 140 px at Normal (see above) */ }
+.surface-slot .tt-col-label { width: 7.5rem; /* 120 px */ }
+.surface-slot .tt-col-board { width: 10rem; /* 160 px */ }
+/* TT-39: the Author column: a disc and the board's name for the requester ("Anna Kh." is 70 px at 14 px,
+   "Alexandra" 68): 12 + 20 disc + 8 + 92 text + 12. It folds with Label (store.js `showAuthor`). */
+.surface-slot .tt-col-author { width: 9rem; /* 144 px */ }
+.surface-slot .tt-table th { height: var(--sp-8); /* the 32 px header row */ }
+.surface-slot .tt-pop { min-width: 12.5rem; /* 200 px: popover width */ }
+.surface-slot .tt-table .tt-title, .surface-slot .tt-block .tt-title { font-weight: var(--fw-semibold); }
+.surface-slot .tt-headrow { display: flex; align-items: center; gap: var(--sp-4); }
+.surface-slot .tt-headrow .tt-switcher { flex: 1; min-width: 0; }
+.surface-slot .tt-context {
+  margin: var(--sp-3) 0 0; min-height: calc(var(--fs-ui) * var(--lh-ui));
+  font-size: var(--fs-ui); line-height: var(--lh-ui); color: var(--w-text-2); font-variant-numeric: var(--num);
+}
+/* TT-33 (B4): the list could not be refreshed: a calm note at the line's end, gone on the next good poll */
+.surface-slot .tt-context .tt-stale { color: var(--w-text-3); }
+/* TT-36: My tasks names its order at the line's end ("Sorted: urgency"), and a header sort (a lens) with
+   the way back: the note as quiet as the stale one, the link in the page's link style, 8 px from the text */
+.surface-slot .tt-context .tt-sort-note { color: var(--w-text-3); }
+.surface-slot .tt-context .tt-sort-reset { margin-left: calc(var(--sp-2) - var(--sp-1)); }
+.surface-slot .tt-btn-add {
+  flex: none; padding: 0 var(--sp-3); background: transparent;
+  border-color: var(--w-hairline-strong); color: var(--w-text-2); font-weight: var(--fw-medium); white-space: nowrap;
+}
+.surface-slot .tt-btn-add[data-primary] { border-color: var(--w-link); color: var(--w-link); }
+
+/* ---------- table cells ---------- */
+.surface-slot .tt-fold { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* TT-25: a people cell that runs out of room ellipsises its names instead of chopping "+N" */
+.surface-slot .tt-table .tt-people { max-width: 100%; }
+.surface-slot .tt-table .tt-people > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.surface-slot .tt-title-input { width: 100%; font-size: var(--fs-title); font-weight: var(--fw-medium); }
+.surface-slot .tt-cell-date { position: relative; }
+
+/* ---------- TT-26: the manual order (grip, drag, drop line) and the header sort ----------
+   A board's rows stand in the order its people gave them. The six-dot grip sits in the
+   title cell's left gutter (the 12 px padding, inside the 2 px selection edge) and shows on
+   hover and on focus, so rows stay calm at rest; dragging carries the row (surface-3, like a
+   selected row) and draws a 2 px accent line on the edge of the row it will land at. A
+   header click sorts (button inside the th, so Enter and Space work): the sorted header is
+   highlighted with surface-3 and near-white text, its arrow in the accent, and a hint under
+   the table says which sort is on. While a sort is on the grip is not rendered. */
+/* the grip's hit box is 27 x 40 px: the 12 px lane plus the 2 px selection edge and the table's
+   1 px border plus 12 px of the free page gutter left of the table (review of TT-26B, MF1: at
+   least 24 x 24); the dots stay in the lane, 3 px from the title's start; the movable row's title
+   cell lets the box out (its own .tt-fold keeps the ellipsis) */
+.surface-slot .tt-table tr[data-movable] td:first-child { overflow: visible; }
+.surface-slot .tt-table .tt-grip {
+  position: absolute; top: 0; bottom: 0; box-sizing: border-box;
+  left: calc(-1 * (var(--cell-x) + var(--bw) + var(--focus-w))); width: calc(2 * var(--cell-x) + var(--bw) + var(--focus-w));
+  display: flex; align-items: center; justify-content: flex-end; padding-right: calc((var(--cell-x) - 6px) / 2); /* the 6 px dots centred in the 12 px lane */
+  color: var(--w-text-3); opacity: 0; cursor: grab;
+  transition: opacity var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.surface-slot .tt-table .tt-grip svg { width: 6px; height: 14px; /* structural: two columns of three dots */ fill: currentColor; }
+.surface-slot .tt-table tr:hover .tt-grip, .surface-slot .tt-table tr:focus-within .tt-grip,
+.surface-slot .tt-table tr[data-dragging] .tt-grip { opacity: 1; }
+.surface-slot .tt-table .tt-grip:hover { color: var(--w-text); }
+.tt-frame[data-dragging], .tt-frame[data-dragging] * { cursor: grabbing; }
+.surface-slot .tt-table[data-dragging] { user-select: none; }
+.surface-slot .tt-table tr[data-dragging] td { background: var(--w-surface-3); }
+/* the drop line: the accent on the dark cells; over a filled status cell it takes the cell's own
+   ink (currentColor: Working 7:1, Stuck 4.5:1), where the accent would vanish (review, S3) */
+.surface-slot .tt-table tr[data-drop="before"] td { box-shadow: inset 0 var(--focus-w) 0 var(--accent-line); }
+.surface-slot .tt-table tr[data-drop="after"] td { box-shadow: inset 0 calc(-1 * var(--focus-w)) 0 var(--accent-line); }
+.surface-slot .tt-table tr[data-drop="before"] td.tt-cell-status { box-shadow: inset 0 var(--focus-w) 0 currentColor; }
+.surface-slot .tt-table tr[data-drop="after"] td.tt-cell-status { box-shadow: inset 0 calc(-1 * var(--focus-w)) 0 currentColor; }
+/* the button fills its header cell (the cell's padding moves onto it, so the name sits exactly
+   where it sat and a click anywhere in the cell sorts); a focus ring drawn inside the cell */
+.surface-slot .tt-table th:has(> .tt-sort) { padding: 0; }
+.surface-slot .tt-table th .tt-sort {
+  position: relative; display: flex; align-items: center; gap: var(--sp-1); width: 100%; min-height: var(--sp-8); /* = the header row's 32 px */
+  margin: 0; padding: 0 var(--cell-x); border: 0; border-radius: 0; background: transparent;
+  color: inherit; font: inherit; text-align: inherit; white-space: nowrap; cursor: pointer;
+}
+.surface-slot .tt-table th.tt-th-status .tt-sort { justify-content: center; }
+.surface-slot .tt-table th .tt-sort:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
+.surface-slot .tt-table th .tt-sort-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.surface-slot .tt-table th .tt-sort:hover { color: var(--w-text); }
+/* the sorted header: surface-3, near-white text and the accent underline of the active tab (the
+   fill alone is 1.2:1 against its neighbours; the underline is 4.9:1; review, MF2) */
+.surface-slot .tt-table th[data-sorted] { background: var(--w-surface-3); color: var(--w-text); box-shadow: inset 0 calc(-1 * var(--focus-w)) 0 var(--accent-line); }
+/* the arrow lives on every sortable header: faint on the header's hover and focus (UX round 1:
+   a header must say it is clickable), solid in the accent once the sort is on; on the centred
+   Status header it sits at the cell's right edge so the name stays centred over its cells */
+.surface-slot .tt-table .tt-sort-arrow {
+  flex: none; width: 10px; height: 10px; /* structural: the arrow glyph */
+  fill: none; stroke: var(--w-text-3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  opacity: 0; transition: opacity var(--dur-1) var(--ease);
+}
+.surface-slot .tt-table th:hover .tt-sort-arrow, .surface-slot .tt-table th .tt-sort:focus-visible .tt-sort-arrow { opacity: 1; }
+.surface-slot .tt-table th[data-sorted] .tt-sort-arrow { opacity: 1; stroke: var(--accent-line); }
+.surface-slot .tt-table th.tt-th-status .tt-sort-arrow { position: absolute; right: var(--sp-1); top: 50%; margin-top: -5px; /* half the glyph */ }
+/* the hint stays in the DOM (a live region must exist before its first text; review, S5) and takes no room while empty */
+.surface-slot .tt-sort-hint { margin: var(--sp-2) 0 0; font-size: var(--fs-meta); line-height: var(--lh-ui); color: var(--w-text-3); }
+.surface-slot .tt-sort-hint[data-empty] { margin: 0; }
+/* TT-33 (F10): the column and its arrow, then the link back to the board order (the page's link style) */
+.surface-slot .tt-sort-hint .tt-sort-text { color: var(--w-text-2); }
+.surface-slot .tt-sort-hint .tt-sort-reset { margin-left: calc(var(--sp-2) - var(--sp-1)); } /* 8 px to the text, its ring room included */
+/* TT-33 (F7): the skip link, the page's first Tab stop: out of sight until it has the focus, then a
+   small button over the bar's left end */
+.tt-skip {
+  position: absolute; left: var(--gutter-compact); top: var(--sp-2); z-index: calc(var(--z-drawer) + 30);
+  padding: var(--sp-1) var(--sp-3); border-radius: var(--r-1); background: var(--surface-3); color: var(--text);
+  font-family: var(--font); font-size: var(--fs-ui); font-weight: var(--fw-medium); text-decoration: none;
+}
+.tt-skip:not(:focus) { width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* structural: the usual 1 px clip */
+.tt-skip:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); }
+/* TT-33 (F7): the people menu's filter field, the first row of the popover */
+.surface-slot .tt-pop .tt-pop-find { width: 100%; min-width: 0; padding: 0 var(--sp-2); border-color: var(--w-hairline-strong); background: var(--w-surface); text-align: left; }
+/* a screen-reader-only line (the keyboard move's announcement) */
+.tt-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* structural: the usual 1 px clip */
+
+/* ---------- popovers anchored to a control ---------- */
+.surface-slot .tt-anchor { position: relative; display: inline-flex; align-items: center; }
+.surface-slot .tt-anchor > .tt-pop { left: 0; top: calc(100% + var(--sp-1)); }
+/* the phone create block's menus open under the whole block (TT-25); this rule sits BEFORE the side
+   rules below so `top: 100%` yields to `top: auto` when the menu flips upward (TT-28, UX round 1 F2:
+   at equal specificity the later `top: 100%` won and the flipped popover collapsed to its padding) */
+.surface-slot .tt-mnew > .tt-pop { left: 0; top: 100%; }
+.surface-slot .tt-pop-people .tt-opt, .surface-slot .tt-pop-status .tt-opt, .surface-slot .tt-pop-labels .tt-opt { gap: var(--sp-2); }
+.surface-slot .tt-pop { max-height: 20rem; /* 320 px: a long team list scrolls inside the popover */ overflow-y: auto; }
+/* TT-25: every popover is placed by one helper (placePopover in components/popover.js): it hugs the anchor's
+   right edge when it would leave the window on the right, and opens above the anchor when it would
+   leave it at the bottom and fits above; TT-28: when neither edge keeps it inside the viewport's
+   gutters it stays start-aligned and is pinned inside with a translate (--pop-shift, set inline) */
+.surface-slot .tt-pop[data-align="end"] { left: auto; right: 0; }
+.surface-slot .tt-pop[data-side="top"] { top: auto; bottom: calc(100% - var(--sp-1)); }
+.surface-slot .tt-anchor > .tt-pop[data-side="top"] { bottom: calc(100% + var(--sp-1)); }
+.surface-slot .tt-mnew > .tt-pop[data-side="top"] { bottom: 100%; }
+.surface-slot .tt-pop[data-shift] { transform: translateX(var(--pop-shift, 0px)); }
+/* the check on a selected option (TT-28, F9) at the option's right; the name takes the room between */
+.surface-slot .tt-opt-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* TT-60: a teammate who has not opened the bot yet: the option takes a second line, the hint in the
+   muted ink under the name (the option's own height grows; the others stay one line) */
+.surface-slot .tt-pop-people .tt-opt[data-pending] { height: auto; min-height: var(--control-h); padding-top: var(--sp-1); padding-bottom: var(--sp-1); }
+.surface-slot .tt-opt-hint { display: block; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-meta); line-height: var(--lh-ui); color: var(--w-text-3); }
+.surface-slot .tt-tick {
+  flex: none; margin-left: auto; width: var(--sp-4); height: var(--sp-4); /* structural: the check glyph */
+  fill: none; stroke: var(--w-text-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.surface-slot .tt-opt[data-selected] .tt-tick { stroke: var(--w-text); }
+/* the label list (TT-28, F19): the same popover, under the label field, the highlighted row like a selected one */
+.surface-slot .tt-cell-label { position: relative; }
+/* TT-33 (F14 / A2): only while the helper has not aligned it to the end: the rule used to beat
+   [data-align="end"] (same weight, later), so the create row's list ran 56 px past a 1440 window */
+.surface-slot .tt-cell-label > .tt-pop:not([data-align]) { left: 0; }
+/* TT-28 (F11; Monday's equal 152 x 32 blocks): one status shape outside the table cell: the column's
+   width, 28 px tall, centred text, in the menu, the drawer and the phone block; the table keeps the
+   full cell; since TT-66 the pieces list draws the small pill (below, with the pieces) */
+.surface-slot .tt-status-block { width: var(--status-block-w); height: var(--status-block-h); padding: 0; justify-content: center; }
+/* the "saved" flash (TT-28, F9): one form for a changed cell, a changed field in the drawer and a posted
+   comment: --brand-soft fading out over --motion-saved */
+.surface-slot [data-saved] { animation: tt-saved var(--motion-saved) var(--ease) both; border-radius: var(--r-1); }
+@keyframes tt-saved { from { background-color: var(--brand-soft); } to { background-color: transparent; } }
+.surface-slot .tt-lang-pop { left: auto; right: var(--gutter-compact); top: var(--sp-1); min-width: 0; }
+.surface-slot .tt-lang-opt { gap: var(--sp-2); }
+.surface-slot .tt-lang-opt .tt-flag { display: block; width: var(--flag-w); height: var(--flag-h); border-radius: var(--r-1); overflow: hidden; }
+
+/* ---------- the new-task row (TT-23, owner): the table's first row ----------
+   An empty 40 px row in the table's own grid and hairlines: a small "+" and
+   muted items (title, the default status, Assign, Date, Label, Board), each
+   turning into its field on click. At rest nothing is boxed; a field shows its
+   edge on hover and focus. Inputs are shifted left by their padding + border
+   so their text sits exactly where the column's text sits in every row. */
+.surface-slot .tt-new-tr, .surface-slot .tt-sub-tr { cursor: default; }
+.surface-slot .tt-new-tr td, .surface-slot .tt-sub-tr td { color: var(--w-text-3); }
+.surface-slot .tt-new-tr .tt-people, .surface-slot .tt-new-tr .tt-date,
+.surface-slot .tt-sub-tr .tt-people, .surface-slot .tt-sub-tr .tt-date { color: var(--w-text); } /* a picked value reads as a value, not as a hint */
+.surface-slot .tt-new-cell { display: flex; align-items: center; } /* TT-17: the "+" sits in the toggle slot, so the field's text starts where the titles start */
+.surface-slot .tt-new-mark { flex: none; color: var(--w-text-3); font-size: var(--fs-title); font-weight: var(--fw-semibold); line-height: 1; }
+.surface-slot .tt-new-tr:focus-within .tt-new-mark, .surface-slot .tt-sub-tr:focus-within .tt-new-mark, .surface-slot .tt-mnew:focus-within .tt-new-mark { color: var(--w-link); }
+.surface-slot .tt-new-input, .surface-slot .tt-new-select {
+  width: calc(100% + var(--sp-2) + var(--bw)); margin-left: calc(-1 * (var(--sp-2) + var(--bw)));
+  border-color: transparent; background: transparent; color: var(--w-text);
+}
+.surface-slot .tt-new-cell .tt-new-input { flex: 1; min-width: 0; width: auto; font-size: var(--fs-title); font-weight: var(--fw-medium); }
+/* TT-33 (F16: "its ring covers the + marker"): the title field starts 5 px (not 9) left of its text, so
+   its inset ring stays clear of the "+" glyph; the text still starts where the titles above start */
+.surface-slot .tt-new-cell .tt-new-input { margin-left: calc(-1 * (var(--sp-1) + var(--bw))); padding-left: var(--sp-1); }
+.surface-slot .tt-new-input:hover, .surface-slot .tt-new-select:hover { border-color: var(--w-hairline); }
+.surface-slot .tt-new-input:focus, .surface-slot .tt-new-select:focus { border-color: var(--w-hairline-strong); background: var(--w-surface); }
+.surface-slot .tt-new-input::-webkit-calendar-picker-indicator { width: 0; margin: 0; padding: 0; opacity: 0; } /* Chrome reserves room for the datalist button */
+.surface-slot .tt-new-select { appearance: none; }
+.surface-slot .tt-new-select[data-empty] { color: var(--w-text-3); }
+/* TT-25: on a narrow desktop the Board column folds away and My tasks' board picker moves into the title
+   cell. TT-33 (UX round 2, F14: beside the drawer it stood in front of the title, which shrank from 497
+   to 151 px): the title stays first and keeps 12.5rem (200 px at Normal), the picker comes last, after the
+   Enter keycap, and it is what gives way first (down to 3rem, its text cut) */
+.surface-slot .tt-new-cell .tt-new-input.tt-grow { flex: 1 1 12.5rem; }
+.surface-slot .tt-new-cell .tt-new-board-inline { flex: 0 1000 auto; width: auto; min-width: 3rem; max-width: 40%; margin: 0 0 0 var(--sp-2); padding: 0 var(--sp-1); text-overflow: ellipsis; }
+.surface-slot .tt-new-select option, .surface-slot .tt-mnew select option { color: var(--w-text); background: var(--w-surface); }
+.surface-slot .tt-new-status { text-align: center; font-size: var(--fs-meta); font-weight: var(--fw-medium); }
+
+/* the phone: the block under the list (TT-25: the create row is the last row); the title is a
+   full-width line of its own, the other fields sit under it as 40 px tap targets (the board on a
+   line of its own when shown) */
+.surface-slot .tt-mnew { position: relative; flex-direction: column; align-items: stretch; height: auto; gap: var(--sp-2); padding-bottom: var(--sp-2); margin-top: var(--sp-2); border-bottom: 0; }
+.surface-slot .tt-mnew-line { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--sp-10); }
+.surface-slot .tt-mnew .tt-mnew-title {
+  flex: 1; min-width: 0; height: var(--sp-10); font-size: var(--fs-body);
+  margin-left: calc(-1 * (var(--sp-2) + var(--bw))); padding: 0 var(--sp-2);
+  border-color: transparent; background: transparent;
+}
+.surface-slot .tt-mnew .tt-mnew-title:focus { border-color: var(--w-hairline-strong); background: var(--w-surface); }
+.surface-slot .tt-mnew-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
+.surface-slot .tt-mnew .tt-mnew-ctl {
+  width: 100%; min-width: 0; height: var(--sp-10); padding: 0 var(--sp-1); /* TT-25: 4 px sides so UK "Призначити" fits the 83 px cell */
+  display: inline-flex; align-items: center; justify-content: center;
+  border-color: var(--w-hairline); background: transparent; color: var(--w-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* a phone narrower than 380 px (360 is common): half the gaps and 2 px sides, so UK "Призначити"
+   still fits its quarter of the line (it was 3 px short at 360; review of TT-25, S7) */
+@media (max-width: 379px) {
+  .surface-slot .tt-mnew-fields { gap: var(--sp-1); }
+  .surface-slot .tt-mnew .tt-mnew-ctl { padding: 0 calc(var(--sp-1) / 2); }
+}
+.surface-slot .tt-mnew select.tt-mnew-ctl { grid-column: 1 / -1; justify-content: flex-start; }
+.surface-slot .tt-mnew input.tt-mnew-ctl { text-align: center; }
+.surface-slot .tt-mnew .tt-mnew-ctl[data-empty] { color: var(--w-text-3); }
+.surface-slot .tt-mnew .tt-btn-add { color: var(--w-text-2); font-weight: var(--fw-medium); }
+.surface-slot .tt-mnew .tt-btn-add[data-primary] { border-color: var(--w-link); color: var(--w-link); }
+.surface-slot .tt-mtoolbar .tt-mhead { display: flex; align-items: center; gap: var(--sp-2); }
+/* TT-28 (F4): four filters on the phone: the selects two by two, the search on a line of its own */
+.surface-slot .tt-mfilters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.surface-slot .tt-mfilters input[type="search"] { grid-column: 1 / -1; }
+/* TT-28 (F18; Asana's small pill): the label in a phone block is a pill and the board sits last, muted */
+.surface-slot .tt-label-pill {
+  display: inline-flex; align-items: center; height: var(--tag-h); padding: 0 var(--sp-2); border-radius: var(--r-1);
+  background: var(--w-surface-3); color: var(--w-text-2); font-size: var(--fs-meta); line-height: 1; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+.surface-slot .tt-block-board { color: var(--w-text-3); }
+.tt-lang-caret { color: var(--text-3); }
+.surface-slot .tt-mtoolbar .tt-mhead select { flex: 1; min-width: 0; width: auto; }
+.surface-slot .tt-mtoolbar .tt-context { margin: 0; }
+.surface-slot .tt-block .tt-title { white-space: normal; overflow-wrap: anywhere; } /* the phone shows whole titles */
+
+/* ---------- TT-17: subtasks, one level, in the table and the phone list ----------
+   A 24 px toggle slot (--tree-slot) stands before EVERY top-level title: the chevron on a parent
+   (right = hidden, down = shown), an empty slot on the other rows, the "+" of the create row, and
+   the Title header's label shifts by the same slot (the TT-23 rule: a header sits where its cells
+   sit). The muted count "2/5" (done / total) follows a parent's title, collapsed or not (UX round 1:
+   progress before expanding). A nested row is indented by --tree-indent and joined to its parent by
+   a hairline connector in the muted token (a vertical line down the slot's centre, an elbow into
+   the row at mid-height; the last nested row ends at its elbow). Same columns, same edits; no
+   toggle on a subtask. A subtask listed away from its parent (My tasks) carries the parent's title
+   muted after its own; a parent that is not in the list leaves a muted context row above its
+   pieces. A Done row (the Done tab, or a Done subtask kept under its open parent) is muted with
+   its deadline struck through (the Monday reference). */
+.surface-slot .tt-titlecell { display: flex; align-items: center; min-width: 0; }
+.surface-slot .tt-titlecell .tt-title { flex: 0 1 auto; min-width: 0; }
+.surface-slot .tt-titlecell .tt-title-input { flex: 1; }
+.surface-slot .tt-toggle-slot { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--tree-slot); height: var(--row-h); }
+.surface-slot .tt-toggle {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: var(--tree-slot); height: var(--row-h); margin: 0; padding: 0;
+  border: 0; border-radius: var(--r-1); background: transparent; color: var(--w-text-3);
+}
+.surface-slot .tt-toggle:hover { color: var(--w-text); background: var(--w-surface-3); }
+.surface-slot .tt-toggle:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
+.surface-slot .tt-chevron {
+  width: 10px; height: 10px; /* structural: the chevron glyph */
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  transition: transform var(--dur-1) var(--ease);
+}
+.surface-slot .tt-toggle[aria-expanded="true"] .tt-chevron { transform: rotate(90deg); }
+.surface-slot .tt-count { flex: none; margin-left: var(--sp-2); font-size: var(--fs-meta); font-weight: var(--fw-medium); color: var(--w-text-3); font-variant-numeric: var(--num); white-space: nowrap; }
+/* TT-33 (F16: "a subtask title cut while its grey parent hint survives"): the hint gives way first (it
+   shrinks a thousand times faster, down to its first word, "in #8…") and never takes more than 40 % of
+   the line, so the title keeps at least 50 % of the cell: beside the docked drawer at 1280 (a 231 px
+   cell) the title half and the hint its first word */
+.surface-slot .tt-in { flex: 0 1000 auto; min-width: 2.5rem; max-width: 40%; margin-left: var(--sp-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-meta); color: var(--w-text-3); }
+.surface-slot .tt-table th.tt-th-title .tt-sort, .surface-slot .tt-table th.tt-th-title:not(:has(> .tt-sort)) { padding-left: calc(var(--cell-x) + var(--tree-slot)); }
+/* a nested row: indented, with the connector drawn on its title cell */
+.surface-slot .tt-table tr[data-depth="1"] td.tt-cell-title { padding-left: calc(var(--cell-x) + var(--tree-slot) + var(--tree-indent)); }
+.surface-slot .tt-table tr[data-depth="1"] td.tt-cell-title::before,
+.surface-slot .tt-table tr[data-depth="1"] td.tt-cell-title::after { content: ""; position: absolute; background: var(--w-hairline-strong); pointer-events: none; }
+.surface-slot .tt-table tr[data-depth="1"] td.tt-cell-title::before { left: calc(var(--cell-x) + var(--tree-slot) / 2); top: 0; bottom: 0; width: var(--bw); }
+.surface-slot .tt-table tr[data-depth="1"][data-last] td.tt-cell-title::before { bottom: 50%; }
+.surface-slot .tt-table tr[data-depth="1"] td.tt-cell-title::after { left: calc(var(--cell-x) + var(--tree-slot) / 2); top: 50%; width: calc(var(--tree-slot) / 2 + var(--tree-indent) - var(--sp-2)); height: var(--bw); }
+/* the "Add subtask" row closes the block: its "+" takes the slot at the nested title's x, the elbow stops short of it */
+.surface-slot .tt-table tr.tt-sub-tr td.tt-cell-title { padding-left: calc(var(--cell-x) + var(--tree-indent)); }
+.surface-slot .tt-table tr.tt-sub-tr td.tt-cell-title::after { width: calc(var(--tree-slot) / 2 + var(--sp-1)); }
+/* the Done look on the Open tab (a Done piece under its open parent, a row just marked Done folding away):
+   muted (the kit's rule on tr[data-done]) and the deadline struck through; the Done tab strikes nothing (TT-56) */
+.surface-slot .tt-date[data-struck] { text-decoration: line-through; text-decoration-color: var(--w-text-3); }
+/* TT-33 (F5b; TT-36's context look): a parent kept only because one of its pieces matches the filter:
+   the title and every cell in --text-3, the status as muted text without its fill, no grip, nothing to
+   edit inline (the row's click opens the drawer); the phone block the same */
+.surface-slot .tt-table tr[data-muted] td, .surface-slot .tt-table tr[data-muted] .tt-title,
+.surface-slot .tt-table tr[data-muted] .tt-count, .surface-slot .tt-table tr[data-muted] .tt-people { color: var(--w-text-3); }
+.surface-slot .tt-table tr[data-muted] td.tt-cell-status { font-weight: var(--fw-regular); }
+.surface-slot .tt-block[data-muted] .tt-title, .surface-slot .tt-block[data-muted] .tt-meta { color: var(--w-text-3); }
+.surface-slot .tt-status-block.tt-status-muted { background: transparent; color: var(--w-text-3); box-shadow: inset 0 0 0 var(--bw) var(--w-hairline); font-weight: var(--fw-regular); }
+/* the context row: the parent of the nested pieces below it lives on the other tab */
+.surface-slot .tt-table tr.tt-context-row td { color: var(--w-text-3); }
+.surface-slot .tt-context-title { font-weight: var(--fw-medium); color: var(--w-text-2); }
+.surface-slot .tt-context-title .tt-num { color: var(--w-text-3); }
+.surface-slot .tt-table tr.tt-context-row:hover .tt-context-title { color: var(--w-text); }
+.surface-slot .tt-table td.tt-context-note { font-size: var(--fs-meta); font-weight: var(--fw-regular); color: var(--w-text-3); }
+/* the phone: the count and chevron are one 44 px tap target at the block's right; a nested block is
+   indented with the same connector; a subtask listed flat says "part of: <parent>" in its meta line */
+.surface-slot .tt-block-head { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.surface-slot .tt-block-head .tt-title { flex: 1; min-width: 0; }
+/* TT-39: "from Anna" under the phone block's title (the requester when it is not the reader) */
+.surface-slot .tt-block-by { margin: var(--sp-1) 0 0; font-size: var(--fs-meta); color: var(--w-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.surface-slot .tt-toggle-m {
+  width: auto; min-width: 44px; height: 44px; /* structural: the phone's tap target */
+  margin: calc(-1 * var(--sp-3)) calc(-1 * var(--sp-3)) calc(-1 * var(--sp-2)) 0; padding: 0 var(--sp-3); gap: var(--sp-1);
+}
+.surface-slot .tt-toggle-m .tt-count { margin-left: 0; }
+.surface-slot .tt-block[data-depth="1"] { padding-left: calc(var(--sp-3) + var(--tree-indent)); }
+.surface-slot .tt-block[data-depth="1"]::before,
+.surface-slot .tt-block[data-depth="1"]::after { content: ""; position: absolute; background: var(--w-hairline-strong); pointer-events: none; }
+.surface-slot .tt-block[data-depth="1"]::before { left: calc(var(--sp-3) + var(--tree-indent) / 2); top: 0; bottom: 0; width: var(--bw); }
+.surface-slot .tt-block[data-depth="1"][data-last]::before { bottom: 50%; }
+.surface-slot .tt-block[data-depth="1"]::after { left: calc(var(--sp-3) + var(--tree-indent) / 2); top: 50%; width: calc(var(--tree-indent) / 2 - var(--sp-1)); height: var(--bw); }
+.surface-slot .tt-block[data-done] .tt-title { color: var(--w-text-3); }
+.surface-slot .tt-block-context .tt-title { color: var(--w-text-2); }
+/* the drawer: a subtask's breadcrumb above the title (click opens the parent); a parent's pieces
+   after the description (TT-66; before it until then), with status, title and people, and the "Add
+   subtask" input last */
+.surface-slot .tt-crumb {
+  display: block; margin: calc(-1 * var(--sp-2)) calc(-1 * var(--sp-1)) var(--sp-2); padding: 0 var(--sp-1); /* TT-33 (F16): room for the inset ring */
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--fs-ui); color: var(--w-text-2);
+}
+.surface-slot .tt-crumb:hover { color: var(--w-text); text-decoration: underline; }
+.surface-slot .tt-crumb-arrow { color: var(--w-text-3); }
+.surface-slot .tt-pieces { border-top: var(--bw) solid var(--w-hairline); padding-top: var(--sp-4); margin-top: var(--sp-6); }
+.surface-slot .tt-pieces .tt-zone-h { display: flex; align-items: center; }
+/* TT-66 (owner: "too much stacked vertically"): a piece is a 36 px row (was a 30 px floor with the
+   120 x 28 status block): a small status pill in the table's colours as wide as its word, the title
+   (struck when Done), the assignees' discs with the names beside them while the list is wide enough
+   (the full name is every disc's tooltip). The rows share one grid (a subgrid per row), so the titles
+   still start in one line: where the list's widest pill ends. Same targets and keys as before: the
+   pill is the status trigger (its hit area the row's whole height), the title the link */
+.surface-slot .tt-piece-list {
+  list-style: none; margin: 0 0 var(--sp-2); padding: 0;
+  display: grid; grid-template-columns: max-content minmax(0, 1fr) auto; column-gap: var(--sp-3);
+  container: pieces / inline-size;
+}
+.surface-slot .tt-piece { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 2.25rem; /* 36 px: TT-66 */ font-size: var(--fs-ui); }
+.surface-slot .tt-piece > .tt-anchor { justify-self: start; }
+.surface-slot .tt-piece .tt-piece-status { position: relative; width: auto; height: var(--chip-h); padding: 0 var(--sp-2); }
+.surface-slot .tt-piece .tt-piece-status::before { content: ""; position: absolute; left: 0; right: 0; top: calc((var(--chip-h) - 2.25rem) / 2); bottom: calc((var(--chip-h) - 2.25rem) / 2); } /* the row's 36 px */
+/* TT-33 (F4): the status copies are live: the pieces list's chip is the drawer's status trigger, the
+   phone card's block its own button (visually the same 120 x 28 block; a tap target of at least 44 px
+   through a pseudo-element, --hit-min, one pixel more each way so a tap 8 px off the block still lands) */
+.surface-slot button.tt-status-block { margin: 0; border: 0; border-radius: 0; font-family: inherit; line-height: var(--lh-tight); }
+.surface-slot .tt-block-status { position: relative; }
+.surface-slot .tt-block-status::before { content: ""; position: absolute; left: 0; right: 0; top: calc((var(--status-block-h) - var(--hit-min)) / 2 - 1px); bottom: calc((var(--status-block-h) - var(--hit-min)) / 2 - 1px); }
+.surface-slot .tt-block .tt-anchor { position: relative; }
+.surface-slot .tt-piece-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--w-text); }
+.surface-slot .tt-piece-title:hover { text-decoration: underline; }
+.surface-slot .tt-piece[data-selected] .tt-piece-title { color: var(--w-link); }
+.surface-slot .tt-piece[data-done] .tt-piece-title { color: var(--w-text-3); text-decoration: line-through; }
+.surface-slot .tt-piece-people { justify-self: end; min-width: 0; max-width: 13.75rem; /* 220 px: two names and "+1" */ overflow: hidden; }
+.surface-slot .tt-piece-people .tt-people { max-width: 100%; }
+.surface-slot .tt-piece-people .tt-people > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* TT-66: a list narrower than 400 px (a drawer dragged to its 360 px floor, the phone sheet) keeps the
+   discs alone, as the phone did since TT-33 (F12): the title keeps its room */
+@container pieces (max-width: 25rem) {
+  .surface-slot .tt-piece-people .tt-people > span:last-child, .surface-slot .tt-piece-people .tt-muted { display: none; }
+}
+.surface-slot .tt-piece-add { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--control-h); }
+.surface-slot .tt-piece-add .tt-new-mark { font-size: var(--fs-body); }
+.surface-slot .tt-piece-input { flex: 1; min-width: 0; width: auto; margin-left: 0; }
+.surface-slot .tt-piece-add .tt-key-enter { margin-left: 0; } /* the row's gap spaces it (review of TT-28, S5) */
+/* TT-72: the row's people at its right end, where the pieces show theirs: the person adding the piece
+   (pre-filled while they are on the task) or the people picked. The chip stays small so the title
+   keeps its room (review MF1): one person's disc and the name beside it only while the row has the
+   room (drawer.js `fitPieceName`: the input keeps 60 % of the row and its placeholder whole), two
+   people's two discs, three or more the first disc and "+N"; nobody is the people field's muted "+"
+   disc. The whole chip is the picker's trigger; its ring clears the disc and the name (a text
+   trigger's room), and on the "+" alone follows the circle as the people field's does */
+.surface-slot .tt-piece-add > .tt-piece-who-at { flex: none; min-width: 0; max-width: min(13.75rem, 40%); }
+.surface-slot .tt-piece-who {
+  display: inline-flex; align-items: center; min-width: 0; max-width: calc(100% + 2 * var(--sp-1)); min-height: var(--avatar); cursor: pointer;
+  padding: calc(var(--sp-1) / 2) var(--sp-1); margin: calc(-1 * var(--sp-1) / 2) calc(-1 * var(--sp-1)); border-radius: var(--r-1);
+}
+.surface-slot .tt-piece-who[data-empty] { max-width: none; padding: 0; margin: 0; border-radius: var(--r-pill); }
+.surface-slot .tt-piece-who-name { margin-left: var(--sp-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); color: var(--w-text); }
+.surface-slot .tt-piece-who-name[data-hidden] { position: absolute; top: 0; right: 0; visibility: hidden; pointer-events: none; } /* no room: out of the flow, measured still; it hangs to the left (never past the drawer's right edge, no sideways scroll) */
+.surface-slot .tt-piece-who .tt-more { font-size: var(--fs-ui); white-space: nowrap; }
+.surface-slot .tt-piece-nobody {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: var(--avatar); height: var(--avatar); color: var(--w-text-3);
+  border: var(--bw) dashed var(--w-hairline-strong); border-radius: var(--r-pill);
+  font-size: 1rem; /* 16 px, pinned like the people field's "+" (TT-47) */ line-height: 1;
+}
+.surface-slot .tt-piece-who:hover .tt-piece-nobody { color: var(--w-text); border-color: var(--w-text-3); }
+/* the list's status menus stay above the row's chip and the comment box (positioned boxes later in
+   the task); the sticky side column is 2 */
+.surface-slot .tt-piece-list { position: relative; z-index: 1; }
+.surface-slot .tt-msheet .tt-pieces { margin-top: var(--sp-3); padding-top: var(--sp-2); }
+/* the sheet is narrow: each piece's people as discs alone (TT-33, F12: "in portrait the subtask rows
+   have no assignee"; the names and "Unassigned" stay out) */
+.surface-slot .tt-msheet .tt-piece-people { max-width: none; }
+.surface-slot .tt-msheet .tt-piece-people .tt-people > span:last-child, .surface-slot .tt-msheet .tt-piece-people .tt-muted { display: none; }
+/* the delete dialog lists a parent's pieces */
+.surface-slot .tt-dialog-list { margin: calc(-1 * var(--sp-3)) 0 var(--sp-5); padding-left: var(--sp-5); font-size: var(--fs-ui); line-height: var(--lh-body); color: var(--w-text-2); }
+
+/* ---------- the drawer on a real (scrolling) page ---------- */
+.surface-slot .tt-drawer { padding: 0; overflow: visible; animation: tt-drawer-in var(--dur-2) var(--ease) both; }
+@keyframes tt-drawer-in { from { transform: translateX(var(--sp-6)); opacity: 0; } to { transform: none; opacity: 1; } }
+.surface-slot .tt-drawer-body {
+  position: sticky; top: var(--topbar-h);
+  max-height: calc(100vh - var(--topbar-h));
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--sp-5) var(--sp-6);
+}
+.surface-slot .tt-msheet { overflow-y: auto; overscroll-behavior: contain; }
+/* TT-28 (UX round 1, F12; Asana's docked pane): while the drawer is open the page keeps its content
+   out from under it, so the table reflows beside the task instead of losing three columns; the
+   padding moves in --dur-2 with the drawer's entrance. Only from store.js REFLOW_PX (1280) up, which
+   sets `data-reflow` on the frame (review MF2: at 900 a reflowed table kept a 0 px title column);
+   below, the drawer overlays the table as before.
+   TT-40 (owner: "the content needs less width than the page gives it"): the page's side padding is
+   --page-x, a gutter that grows with the window (24 / 40 / 64 px, tokens.css) and centres a content
+   column of at most --page-max (1400 px). The drawer is absolute at the page's (= the window's)
+   right edge, so the reflow padding is the drawer plus the gutter, never less than the centring
+   padding; the left padding does not move when the drawer opens (the table keeps its left edge).
+   TT-31 x TT-40: whether a drawer of the person's width reflows is decided on these paddings, read
+   off the page (store.js `measurePage`): the table between them keeps 752 px at every text step, else
+   the drawer overlays it (prefs.js `reflows`) */
+.tt-frame[data-frame="board"] .tt-page { padding-left: var(--page-x); padding-right: var(--page-x); transition: padding-right var(--dur-2) var(--ease); }
+/* TT-33 (F12f): below the reflow width the overlaying drawer is never wider than the window (TT-31's
+   dragged width capped the same way), and its 24 px slide-in never widens the page: on a phone held
+   landscape (863 px) the entrance made the layout 887 px wide and the page scrolled sideways for good */
+.tt-frame[data-frame="board"][data-drawer] .tt-page { overflow-x: clip; } /* only while the drawer is open: elsewhere a real overflow stays visible */
+.surface-slot .tt-drawer { width: min(var(--drawer-w), 100vw); }
+.tt-frame[data-frame="board"][data-reflow] .tt-page { padding-right: max(var(--page-x), calc(var(--drawer-w) + var(--gutter))); }
+/* TT-40: the bar's logo and its right end line up with the content column (sign-in included, so
+   the logo does not jump after it) */
+.tt-frame:where([data-frame="board"], [data-frame="login"]) .tt-topbar { padding-left: var(--page-x); padding-right: var(--page-x); }
+/* the board (toolbar, table, hint, empty text) is a size container, so the Label / Board / search widths
+   below key on the TABLE's room, not the window's, when the drawer takes its 480 px (the JS fold of
+   Label / Board keys on the same width, store.js `updateNarrow`); the drawer stays outside it,
+   positioned by the page */
+.surface-slot .tt-board { container: board / inline-size; }
+/* TT-28 (F6, F15): the drawer's head: the number, then the 32 x 32 close button at the right; on the
+   phone a "Back" link at the left in a sticky head that covers the sheet's padding as it scrolls */
+.surface-slot .tt-drawer-head { min-height: var(--sp-8); }
+.surface-slot .tt-drawer-head .tt-spacer { flex: 1; }
+.surface-slot .tt-close {
+  flex: none; width: var(--sp-8); height: var(--sp-8); margin: 0; padding: 0;
+  border: 0; border-radius: var(--r-1); background: transparent; color: var(--w-text-2);
+  font-size: var(--fs-h2); line-height: 1;
+}
+.surface-slot .tt-close:hover { color: var(--w-text); background: var(--w-surface-3); }
+.surface-slot .tt-back { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: var(--sp-8); color: var(--w-link); font-size: var(--fs-ui); font-weight: var(--fw-medium); }
+.surface-slot .tt-msheet .tt-drawer-head {
+  position: sticky; top: 0; z-index: 1;
+  margin: 0 calc(-1 * var(--gutter-compact)) var(--sp-3);
+  padding: var(--sp-1) var(--gutter-compact);
+  background: var(--w-surface); border-bottom: var(--bw) solid var(--w-hairline);
+  box-shadow: 0 calc(-1 * var(--sp-3)) 0 0 var(--w-surface); /* a sticky box stays inside the sheet's content box, so the padding strip above it is covered by a solid shadow */
+}
+/* the requester is a row of the fields grid (TT-28, F10: it was 12 px fine print outside it) */
+.surface-slot .tt-fields .tt-field-creator dd { gap: var(--sp-2); color: var(--w-text); }
+/* "Remove" shows when its row is hovered or focused on the desktop (TT-28, F10: it sat next to every
+   name); on the phone it is a 24 px "x" after the name */
+.surface-slot .tt-drawer .tt-people-list .tt-remove { opacity: 0; transition: opacity var(--dur-1) var(--ease); }
+.surface-slot .tt-drawer .tt-people-list li:hover .tt-remove, .surface-slot .tt-drawer .tt-people-list li:focus-within .tt-remove { opacity: 1; }
+.surface-slot .tt-msheet .tt-people-list .tt-remove {
+  display: inline-flex; align-items: center; justify-content: center; width: var(--sp-6); height: var(--sp-6);
+  border-radius: var(--r-1); font-size: var(--fs-title); line-height: 1; text-decoration: none;
+}
+.surface-slot .tt-msheet .tt-people-list .tt-remove:hover { background: var(--w-surface-3); color: var(--w-text); }
+/* muted hints: the formatting caption under the open description editor, the keycaps beside Comment */
+.surface-slot .tt-hint { margin: var(--sp-1) 0 0; font-size: var(--fs-meta); color: var(--w-text-3); line-height: var(--lh-ui); }
+.surface-slot .tt-composer-row { display: flex; align-items: center; gap: var(--sp-3); }
+.surface-slot .tt-comment-hint { margin: 0; display: inline-flex; align-items: center; gap: var(--sp-1); }
+/* TT-33 (F12e): a touch screen has no Ctrl key: the comment's Ctrl + Enter pair is not shown there (the
+   create rows' Enter keycap stays everywhere, ruled; the owner may veto this one line) */
+@media (hover: none) and (pointer: coarse) { .surface-slot .tt-comment-hint { display: none; } }
+/* TT-28 (owner, 2026-09-24: "Enter saves but I had to guess"): a keyboard key drawn as a keycap, the one
+   element everywhere a key is the way to act: Enter at the right end of the create rows (muted on an
+   empty row, full ink once the row holds text: the key is armed), Ctrl + Enter in the drawer's hints */
+/* Review of TT-28: no fill (S1: text-3 on the surface-2 fill was 4.42:1 at 11 px; on the row's own
+   surface it is 4.93:1), and the key's lower edge is the border colour once more, below the 1 px
+   border, so the bottom reads 2 px thick (T7: the canvas edge was 1.1:1 against the dark row, a darker
+   shade cannot reach 1.5:1 there; hairline-strong is 1.68:1): "a glyph that looks like a keyboard key" */
+.surface-slot .tt-key {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  height: var(--sp-5); min-width: var(--sp-5); padding: 0 var(--sp-2); margin: 0;
+  border: var(--bw) solid var(--w-hairline-strong); border-radius: 3px; /* structural: a keycap's corner */
+  box-shadow: 0 var(--bw) 0 0 var(--w-hairline-strong); /* the key's thicker bottom edge */
+  background: transparent; color: var(--w-text-3);
+  font-family: var(--font); font-size: var(--fs-caption); font-weight: var(--fw-medium); line-height: 1; letter-spacing: 0.02em; white-space: nowrap;
+}
+.surface-slot .tt-key[data-armed] { color: var(--w-text); }
+.surface-slot .tt-key + .tt-key { margin-left: var(--sp-1); }
+.surface-slot .tt-key-enter { cursor: pointer; margin-left: var(--sp-2); } /* a click on it submits, as the key does */
+.surface-slot .tt-new-tr:focus-within .tt-key-enter, .surface-slot .tt-sub-tr:focus-within .tt-key-enter,
+.surface-slot .tt-mnew:focus-within .tt-key-enter, .surface-slot .tt-piece-add:focus-within .tt-key-enter { border-color: var(--w-text-3); box-shadow: 0 var(--bw) 0 0 var(--w-text-3); }
+/* the history folds after five lines (TT-28, F21) */
+.surface-slot .tt-show-all { display: inline-block; margin-top: var(--sp-1); color: var(--w-text-2); font-weight: var(--fw-medium); }
+.surface-slot .tt-show-all:hover { color: var(--w-text); text-decoration: underline; }
+/* TT-54: a drawer section waiting for its part of the task, or whose read failed: one muted line the size of a history line */
+.surface-slot .tt-wait { margin: 0 0 var(--sp-2); font-size: var(--fs-caption); line-height: var(--lh-body); color: var(--w-text-3); }
+.surface-slot .tt-activity .tt-wait { margin: 0; }
+.surface-slot .tt-retry { color: var(--w-text-2); font-weight: var(--fw-medium); }
+.surface-slot .tt-retry:hover { color: var(--w-text); text-decoration: underline; }
+/* TT-54 (review S4): on the phone Retry is a tap target at least 32 px tall; an inline box's vertical padding moves nothing around it */
+.tt-frame[data-frame="mobile"] .tt-retry { padding-top: calc(var(--sp-2) + var(--sp-1) / 4); padding-bottom: calc(var(--sp-2) + var(--sp-1) / 4); }
+/* TT-54: the comments' head carries their count, as the pieces' head does */
+.surface-slot .tt-comments .tt-zone-h { display: flex; align-items: center; }
+/* the delete dialog's quiet lines: the tasks waiting for it (TT-95), the assignees (TT-28, F10) */
+.surface-slot .tt-dialog-people { margin-top: calc(-1 * var(--sp-3)); font-size: var(--fs-ui); color: var(--w-text-2); }
+/* TT-63 (R2): the second ask after the family changed meanwhile, above the question, in the overdue colour */
+.surface-slot .tt-dialog .tt-dialog-changed { margin-bottom: var(--sp-3); font-size: var(--fs-ui); font-weight: var(--fw-medium); color: var(--w-overdue); }
+/* the Done tab's date cell (TT-28, F16): the closing day, then a missed deadline in words (TT-56, round 2
+   fork B: the struck date read as "cancelled"), "3 days late", in the type of the Open tab's "overdue"
+   note and (TT-69, F9: one colour for "late") the overdue colour, as the drawer's "done N days late"
+   (TT-33 #9); the phone's block the same (review S3). The phrase goes whole onto a second line when
+   the day and the phrase do not fit on one (EN fits one line at every step, UK / RU take two; a cell's
+   height is a floor, TT-47: two lines fit the 40 px row at Normal and Large, at Larger the row is
+   44.75 px); a phrase wider than the cell would wrap between its words, never chopped */
+.surface-slot .tt-cell-date .tt-fold:has(> .tt-late) { white-space: normal; }
+.surface-slot .tt-late { display: inline-block; font-size: var(--fs-meta); color: var(--w-overdue); }
+/* an empty list (TT-28, F5): a full-width row where the rows were, its message and its way back */
+.surface-slot .tt-table .tt-empty-row td { height: auto; padding: var(--sp-4) var(--cell-x); white-space: normal; color: var(--w-text-2); line-height: var(--lh-body); }
+.surface-slot .tt-empty-cell { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-4); }
+.surface-slot .tt-empty-cell .tt-empty-action { white-space: nowrap; }
+.surface-slot .tt-block.tt-empty-row { cursor: default; color: var(--w-text-2); }
+.surface-slot .tt-block.tt-empty-row:hover { background: transparent; }
+/* the person filter (TT-28, F4) next to the status and label selects */
+.surface-slot .tt-filters .tt-filter-person { max-width: 9.375rem; /* 150 px: a long name ellipsises inside the select */ }
+/* review MF1 (TT-39 / TT-34b): once a person is chosen the role select joins the row; where the row does not
+   fit (830 - 940 px, Larger, UK / RU) it wraps onto a second line aligned right, so the filters never pass
+   the table's right edge and the page never scrolls sideways */
+.surface-slot .tt-filters { flex-wrap: wrap; justify-content: flex-end; row-gap: var(--sp-2); }
+/* stacked avatar discs wear a 2 px ring in the row's colour (TT-28, F14; Monday's 1 px ring), photos too */
+.surface-slot .tt-discs .tt-disc { box-shadow: 0 0 0 var(--focus-w) var(--w-surface); }
+/* TT-25: the scrollbars of the things that scroll inside the page are thin and in the world's colours */
+.surface-slot .tt-drawer-body, .surface-slot .tt-msheet, .surface-slot .tt-pop {
+  scrollbar-width: thin; scrollbar-color: var(--w-hairline-strong) transparent;
+}
+
+/* inline editors in the drawer and the sheet */
+.surface-slot .tt-edit { width: 100%; }
+.surface-slot .tt-edit-title { height: auto; padding: var(--sp-1) var(--sp-2); font-size: var(--fs-h2); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
+.surface-slot .tt-msheet .tt-edit-title { font-size: var(--fs-title); }
+.surface-slot .tt-edit-label { width: 8.75rem; /* 140 px: a short tag */ height: var(--chip-h); }
+.surface-slot .tt-edit-desc { min-height: calc(var(--control-h) * 6); font-size: var(--fs-body); line-height: var(--lh-body); }
+.surface-slot .tt-meta .tt-muted[data-edit] { color: var(--w-text-3); }
+
+/* the description's Markdown beyond the mockup's p and ul */
+.surface-slot .tt-desc ol { margin: 0 0 var(--sp-3); padding-left: var(--sp-5); line-height: var(--lh-body); }
+.surface-slot .tt-desc a { color: var(--w-link); text-decoration: underline; }
+.surface-slot .tt-desc code { font-size: var(--fs-meta); background: var(--w-surface-2); border-radius: var(--r-1); padding: 0 var(--sp-1); }
+.surface-slot .tt-desc pre { margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); background: var(--w-surface-2); border-radius: var(--r-1); overflow-x: auto; }
+.surface-slot .tt-desc pre code { background: transparent; padding: 0; }
+.surface-slot .tt-desc blockquote { margin: 0 0 var(--sp-3); padding-left: var(--sp-3); border-left: var(--focus-w) solid var(--w-hairline-strong); color: var(--w-text-2); }
+.surface-slot .tt-comment p { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* TT-33 (F13): a link in a comment is a link (the description's look), a long URL wraps */
+.surface-slot .tt-comment p a { color: var(--w-link); text-decoration: underline; overflow-wrap: anywhere; }
+/* TT-33 (F13): a checklist line in a description: a read-only box glyph where the bullet was */
+.surface-slot .tt-desc li.tt-md-check { list-style: none; margin-left: calc(-1 * var(--sp-5)); }
+.surface-slot .tt-desc .tt-md-box { display: inline-block; min-width: var(--sp-4); color: var(--w-text-2); }
+.surface-slot .tt-desc li.tt-md-check[data-done="true"] .tt-md-box { color: var(--w-text); }
+/* TT-35: a mention in a rendered description or comment: the person's disc and the name the
+   board calls them by, ink on surface-2 (no gradient), the @username in the tooltip. Inline and
+   no taller than the text, so a chip in a list item or a paragraph keeps the line's height (the
+   smoke measures it). The disc's photo lies over the initials: a photo that fails leaves them. */
+.surface-slot .tt-mention { padding: 0 0.3em 0 0.125em; border-radius: var(--r-pill); background: var(--w-surface-2); color: var(--w-text); font-weight: var(--fw-medium); white-space: nowrap; }
+.surface-slot .tt-mention-disc { position: relative; overflow: hidden; font-size: 0.5em; width: 2.25em; height: 2.25em; margin-right: 0.5em; letter-spacing: 0; vertical-align: text-bottom; box-shadow: none; }
+.surface-slot .tt-mention-disc::before { content: attr(data-initials); }
+.surface-slot .tt-mention-disc .tt-disc-img { position: absolute; inset: 0; }
+/* the typeahead of a mention: opened at the caret of the comment box or the description editor */
+.surface-slot .tt-mention-anchor { position: relative; display: block; width: 100%; }
+.surface-slot .tt-pop-mention { min-width: 14rem; max-width: 20rem; }
+.surface-slot .tt-pop-mention .tt-opt { gap: var(--sp-2); height: auto; min-height: var(--control-h); padding-top: var(--sp-1); padding-bottom: var(--sp-1); cursor: pointer; }
+
+/* ---------- the delete dialog stays in view ---------- */
+.surface-slot .tt-dialog-dock { position: sticky; top: var(--topbar-h); height: calc(100vh - var(--topbar-h)); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-dialog-dock { top: 0; height: calc(100vh - var(--topbar-h-compact)); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-dialog { width: auto; left: var(--gutter-compact); right: var(--gutter-compact); transform: translateY(-50%); }
+
+/* ---------- chrome and card details the mockup draws with other elements ---------- */
+.tt-lang-emoji { display: block; font-size: 0.875rem; line-height: 1; } /* 14 px at every text step: a flag (TT-47) */
+.tt-disc-img { display: block; width: 100%; height: 100%; border-radius: var(--r-pill); object-fit: cover; }
+.surface-slot .tt-card p.tt-steps { white-space: pre-line; text-align: left; }
+.surface-slot .tt-card p.tt-ms-line { margin: var(--sp-6) 0 var(--sp-3); } /* TT-102: the line before the Microsoft button */
+.surface-slot .tt-card a.tt-btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  border: var(--bw) solid transparent; text-decoration: none;
+}
+
+/* ---------- the toast: one line at the bottom, errors in the destructive colour ----------
+   Two at most (store/toasts.js): the newest above the toast with Undo it found, which keeps its
+   place at the bottom; the stack takes no pointer, each toast its own. */
+.tt-toast-dock { position: sticky; bottom: 0; height: 0; flex: none; z-index: calc(var(--z-drawer) + 20); }
+.tt-toast-stack {
+  position: absolute; left: 50%; bottom: var(--sp-5); transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: var(--sp-2);
+  width: max-content; max-width: min(40rem, calc(100vw - 2 * var(--gutter-compact))); /* 640 px: one line, never wider than the phone */
+  pointer-events: none;
+}
+/* the phone sheet ends above the toasts while they show (--toast-room: their stack, its offset and a
+   gap, measured by app.js), so no control of the open task lies under them */
+.tt-frame[data-frame="mobile"] .surface-slot .tt-msheet { bottom: var(--toast-room, 0px); }
+.tt-toast {
+  display: flex; align-items: center; gap: var(--sp-4); box-sizing: border-box; max-width: 100%; pointer-events: auto;
+  padding: var(--sp-2) var(--sp-4); border-radius: var(--r-2); box-shadow: var(--shadow-pop);
+  font-family: var(--font); font-size: var(--fs-ui); line-height: var(--lh-ui); white-space: nowrap;
+  /* TT-50: the neutral look is the default for every kind (the owner saw "Link copied" with no
+     background: the kind list below missed `copied`); only the error kind overrides it */
+  background: var(--surface-2); color: var(--text); border: var(--bw) solid var(--hairline-strong);
+}
+.tt-toast[data-kind="error"] { background: var(--destructive); color: var(--destructive-ink); border-color: var(--destructive); }
+/* TT-33 (F12): on the phone the toast's Undo / Open keep their look and get a tap target at least
+   --hit-min (44 px) tall and a step wider on each side, through a pseudo-element */
+.tt-frame[data-frame="mobile"] .tt-undo { position: relative; }
+.tt-frame[data-frame="mobile"] .tt-undo::before { content: ""; position: absolute; left: calc(-1 * var(--sp-2)); right: calc(-1 * var(--sp-2)); top: 50%; height: var(--hit-min); transform: translateY(-50%); }
+.tt-toast-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tt-undo {
+  flex: none; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer;
+  font: inherit; font-weight: var(--fw-semibold); color: var(--link);
+}
+a.tt-undo { text-decoration: none; }
+.tt-undo:hover { text-decoration: underline; }
+
+/* ---------- between the phone list and a wide screen: the table narrows ---------- */
+/* TT-33 (A1, the TT-31 review): People and Deadline keep their 260 / 140 px here too (at 190 / 112 a
+   window up to 1180 px chopped "20.09 прострочено" and "+1" in UK / RU, the same rule as beside the
+   drawer, TT-28): the title column gives the room, the Label column folds first (NARROW_PX) */
+@media (max-width: 1180px) {
+  .surface-slot .tt-col-label { width: 6rem; /* 96 px at Normal */ }
+  .surface-slot .tt-col-board { width: 7.5rem; /* 120 px at Normal */ }
+  .surface-slot .tt-filters input[type="search"] { width: 9.375rem; /* 150 px at Normal */ }
+}
+/* the same narrowing when the TABLE has that little room (TT-28, F12): beside the open drawer at 1440
+   the board is 880 px wide (912 before TT-40's 40 px gutter), at 1280 it is 752. People and Deadline keep their full 260 / 140 px there:
+   the title column gives the room (review MF1: at 190 / 112 "13.09 прострочено" and "Anna Kh.,
+   Тарас +1" were chopped beside the drawer in UK / RU) */
+@container board (max-width: 1180px) {
+  .surface-slot .tt-col-label { width: 6rem; /* 96 px */ }
+  .surface-slot .tt-col-board { width: 7.5rem; /* 120 px */ }
+  .surface-slot .tt-filters input[type="search"] { width: 9.375rem; /* 150 px */ }
+}
+
+/* ---------- the Done celebration (owner's contract addition) ----------
+   1. the status turns Done and a check mark draws itself in (--motion-fast);
+   2. a soft radial pulse in the Done fill expands once over the row (--motion-slow);
+   3. after --motion-hold the row folds away on Open / My tasks (--motion-fold),
+      and unfolds the same way on Undo. prefers-reduced-motion: no motion at all
+      (tokens.css collapses the timings, the JS skips the ghost row). */
+.surface-slot .tt-check {
+  display: inline-block; flex: none;
+  width: var(--sp-3); height: var(--sp-3); margin-right: var(--sp-1); vertical-align: -0.1em;
+  fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; stroke-dashoffset: 0;
+  animation: tt-check-draw var(--motion-fast) var(--ease) both;
+}
+@keyframes tt-check-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+.surface-slot .tt-table td.tt-cell-status[data-celebrate] { overflow: visible; }
+.surface-slot .tt-block { position: relative; }
+.surface-slot .tt-block[data-celebrate] { overflow: hidden; }
+.surface-slot .tt-pulse {
+  position: absolute; top: calc(-1 * var(--sp-2)); bottom: calc(-1 * var(--sp-2)); left: 50%;
+  width: 720px; /* structural: how far the pulse reaches across the row */
+  margin-left: -360px; /* structural: centred on the status cell */
+  background: var(--done-pulse); opacity: 0; pointer-events: none; z-index: 1;
+  animation: tt-done-pulse var(--motion-slow) var(--ease) both;
+}
+@keyframes tt-done-pulse {
+  from { opacity: var(--done-pulse-from); transform: scale(0.3); }
+  to { opacity: 0; transform: scale(1); }
+}
+
+.surface-slot .tt-table tr[data-folding] td { animation: tt-fold-cell var(--motion-fold) var(--ease) forwards; }
+.surface-slot .tt-table tr[data-folding] .tt-fold { animation: tt-fold-content var(--motion-fold) var(--ease) forwards; }
+.surface-slot .tt-table tr[data-unfolding] td { animation: tt-fold-cell var(--motion-fold) var(--ease) reverse both; }
+.surface-slot .tt-table tr[data-unfolding] .tt-fold { animation: tt-fold-content var(--motion-fold) var(--ease) reverse both; }
+@keyframes tt-fold-cell { from { height: var(--row-h); } to { height: 0; border-bottom-width: 0; } }
+@keyframes tt-fold-content { from { max-height: var(--row-h); opacity: 1; } to { max-height: 0; opacity: 0; } }
+
+.surface-slot .tt-block[data-folding] { overflow: hidden; animation: tt-fold-block var(--motion-fold) var(--ease) forwards; }
+.surface-slot .tt-block[data-unfolding] { overflow: hidden; animation: tt-fold-block var(--motion-fold) var(--ease) reverse both; }
+@keyframes tt-fold-block {
+  from { max-height: 200px; /* structural: taller than any block */ opacity: 1; }
+  to { max-height: 0; opacity: 0; padding-top: 0; padding-bottom: 0; border-bottom-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface-slot .tt-check,
+  .surface-slot .tt-table tr[data-folding] td, .surface-slot .tt-table tr[data-folding] .tt-fold,
+  .surface-slot .tt-table tr[data-unfolding] td, .surface-slot .tt-table tr[data-unfolding] .tt-fold,
+  .surface-slot .tt-block[data-folding], .surface-slot .tt-block[data-unfolding],
+  .surface-slot .tt-drawer { animation: none; }
+  .surface-slot .tt-pulse { display: none; }
+}
+
+/* ---------- TT-25: the LOUD celebration (owner: "so quiet I assumed it was not implemented") ----------
+   The Questera Q mark crosses the viewport with its gradient trail (the gradient may live on the
+   logo) and brand-coloured sparks. TT-26B: the finished row is the LAUNCH PAD (UX round 1, F8):
+   the flight starts at the left edge at that row's y and rises to the top-right corner, so no
+   glow ever lies on another row; the row keeps its place and its Done fill until the Q has left
+   (--motion-hold >= --motion-fly), then folds; the toast comes when the flight ends. The path is
+   a point turned by the line's angle (fly.js computes --fly-y, --fly-angle, --fly-start and
+   --fly-end on the overlay); the Q runs along it, --motion-fly = 1.5 s with Asana's easing
+   (--ease-fly: in fast, a hang in the middle, out fast), the transform keyframes only at 0% and
+   100% so the easing shapes the whole run; a comet tail rides behind the Q, its far end masked
+   to nothing (a mask reads alpha only: any opaque token does); the sparks are shed where the Q
+   is. The variants (fly.js weighs them: the diagonal most) differ only in what the Q does on the
+   way: the diagonal tilts gently, the streak stays upright, the spin tumbles twice. It sits in a
+   sticky, zero-height dock at the top of the frame, so it covers the viewport wherever the page
+   is scrolled (not position: fixed), takes no click (pointer-events: none) and is gone
+   when its timer ends. Only an OWN Done launches it. Reduced motion: a big check that fades in
+   place. */
+.tt-fly-dock { position: sticky; top: 0; height: 0; flex: none; z-index: calc(var(--z-drawer) + 25); pointer-events: none; }
+.tt-fly { position: absolute; top: 0; left: 0; right: 0; height: 100vh; overflow: hidden; pointer-events: none; } /* the dock's width, not 100vw: no horizontal scroll next to a page scrollbar */
+.tt-fly-path { position: absolute; left: 0; top: var(--fly-y, 80vh); width: 0; height: 0; transform: rotate(var(--fly-angle, -30deg)); } /* the launch pad: a point on the left edge, turned to aim at the top-right corner */
+.tt-fly-q {
+  position: absolute; left: -14vh; top: -14vh; width: 28vh; height: 28vh; /* structural: the mark's size, a good quarter of the viewport height, centred on the path */
+  animation: tt-fly-q var(--motion-fly) var(--ease-fly) both;
+}
+.tt-fly-trail {
+  position: absolute; left: -42vmax; top: -4vh; width: 42vmax; height: 8vh; /* structural: the comet tail, 42vmax long, 8vh thick, its head at the Q */
+  transform-origin: right center; border-radius: var(--r-pill);
+  background: var(--brand-gradient); opacity: 0; filter: blur(6px);
+  mask-image: linear-gradient(90deg, transparent 0%, var(--text) 75%);
+  animation: tt-fly-trail var(--motion-fly) var(--ease-fly) both;
+}
+.tt-fly-spark {
+  position: absolute; left: var(--sx); top: var(--sy); width: var(--size); height: var(--size);
+  border-radius: var(--r-pill); opacity: 0;
+  animation: tt-fly-spark var(--life, 1000ms) var(--ease) var(--delay) both;
+}
+.tt-fly-spark[data-tone="from"] { background: var(--brand-from); }
+.tt-fly-spark[data-tone="to"] { background: var(--brand-to); }
+.tt-fly-spark[data-tone="brand"] { background: var(--brand); }
+.tt-fly-spark[data-tone="text"] { background: var(--text); }
+.tt-fly-check { display: none; }
+@keyframes tt-fly-q {
+  0% { transform: translateX(var(--fly-start, -75vmax)) rotate(-8deg); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translateX(var(--fly-end, 75vmax)) rotate(8deg); opacity: 0; }
+}
+@keyframes tt-fly-trail {
+  0% { transform: translateX(var(--fly-start, -75vmax)); opacity: 0; }
+  10% { opacity: 0.85; }
+  90% { opacity: 0.75; }
+  100% { transform: translateX(var(--fly-end, 75vmax)); opacity: 0; }
+}
+/* a spark is born bright where it is placed, flies its --dx / --dy, stays lit for most of its
+   life and shrinks away at the end */
+@keyframes tt-fly-spark {
+  0% { transform: translate(0, 0) scale(1); opacity: 0; }
+  10% { opacity: 1; }
+  55% { opacity: 0.9; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0.35); opacity: 0; }
+}
+/* the streak: the Q stays upright on its way (turned back by the path's angle) */
+.tt-fly[data-variant="streak"] .tt-fly-q { animation-name: tt-fly-q-upright; }
+@keyframes tt-fly-q-upright {
+  0% { transform: translateX(var(--fly-start, -75vmax)) rotate(calc(-1 * var(--fly-angle, -30deg))); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translateX(var(--fly-end, 75vmax)) rotate(calc(-1 * var(--fly-angle, -30deg))); opacity: 0; }
+}
+/* the spin: the Q tumbles twice on its way */
+.tt-fly[data-variant="spin"] .tt-fly-q { animation-name: tt-fly-q-spin; }
+@keyframes tt-fly-q-spin {
+  0% { transform: translateX(var(--fly-start, -75vmax)) rotate(0deg); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translateX(var(--fly-end, 75vmax)) rotate(720deg); opacity: 0; }
+}
+/* reduced motion (the JS sets data-still): a big check mark in the Done colour fades in and out, nothing moves */
+.tt-fly[data-still] .tt-fly-q, .tt-fly[data-still] .tt-fly-trail, .tt-fly[data-still] .tt-fly-spark { display: none; }
+.tt-fly[data-still] .tt-fly-check {
+  display: block; position: absolute; left: 50%; top: 50%; width: 44vh; height: 44vh; margin: -22vh 0 0 -22vh; /* structural: the still check's size */
+  fill: none; stroke: var(--status-done-fill); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round;
+  animation: tt-fly-still var(--motion-still) var(--ease) both;
+}
+@keyframes tt-fly-still { 0% { opacity: 0; } 25% { opacity: 0.95; } 70% { opacity: 0.95; } 100% { opacity: 0; } }
+
+/* ============================================================
+   TT-23: the calm accent (owner's first list, 2026-09-23)
+   Gradient fills left every control; the logo mark keeps the gradient.
+   <html data-accent="outline"> (default): dark surface, 1 px orange outline,
+   orange text. <html data-accent="solid">: a muted orange fill, dark text.
+   The active tab and the active language keep a thin solid orange line.
+   ============================================================ */
+.surface-slot .tt-pill[data-selected] {
+  background: var(--accent-surface); color: var(--accent-line);
+  box-shadow: inset 0 0 0 var(--bw) var(--accent-line); /* the outline without changing the pill's size */
+}
+.surface-slot .tt-card a.tt-btn-primary { background: var(--accent-surface); color: var(--accent-line); border-color: var(--accent-line); }
+.surface-slot .tt-card a.tt-btn-primary:hover { background: var(--accent-hover); }
+:root[data-accent="solid"] .surface-slot .tt-pill[data-selected] { background: var(--accent-solid-fill); color: var(--accent-solid-ink); box-shadow: none; }
+:root[data-accent="solid"] .surface-slot .tt-card a.tt-btn-primary { background: var(--accent-solid-fill); color: var(--accent-solid-ink); border-color: transparent; }
+:root[data-accent="solid"] .surface-slot .tt-card a.tt-btn-primary:hover { background: var(--accent-solid-hover); }
+.surface-slot .tt-tab[data-selected] { border-bottom-color: var(--accent-line); }
+[data-lang] .tt-lang[aria-current="true"] { background-image: none; box-shadow: inset 0 calc(-1 * var(--focus-w)) 0 var(--accent-line); }
+
+/* ---------- TT-23: every column header sits where its cells sit ----------
+   Status is centred in the header and in the cell (the cell is vertically
+   centred in the 40 px row by the table); the other columns are left-aligned,
+   and the title column's header carries the same 2 px selection edge as its
+   cells so "Title" starts where the titles start. */
+.surface-slot .tt-table th.tt-th-status { text-align: center; }
+.surface-slot .tt-table th:first-child { border-left: var(--focus-w) solid transparent; }
+
+/* ---------- TT-23: the drawer's labelled fields ----------
+   One block per field: Status, Assignees (the people with Remove and "Add a
+   person", once), Deadline, Label; the labels in a narrow muted column. */
+.surface-slot .tt-fields {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--sp-4); row-gap: var(--sp-2);
+  align-items: start; margin: 0 0 var(--sp-2); font-size: var(--fs-ui); color: var(--w-text-2);
+}
+.surface-slot .tt-field { display: contents; }
+.surface-slot .tt-fields dt {
+  margin: 0; min-height: var(--control-h); display: flex; align-items: center;
+  font-size: var(--fs-meta); font-weight: var(--fw-medium); color: var(--w-text-2); /* TT-33 (F16): the table header's grey, one grey for labels */
+}
+/* TT-33 (F16): the drawer's section heads take the same grey as its field labels and the table header */
+.surface-slot .tt-zone-h { color: var(--w-text-2); }
+/* TT-33 (F16): a comment reads in the body ink, like the description */
+.surface-slot .tt-comment p { color: var(--w-text); }
+/* TT-69 (UX round 3, F9: the deadline and the label read grey, the board and the author white): every
+   value in the body ink; the labels (dt) keep the fields' grey */
+.surface-slot .tt-fields dd { margin: 0; min-height: var(--control-h); display: flex; align-items: center; min-width: 0; color: var(--w-text); }
+.surface-slot .tt-fields .tt-field-people dd, .surface-slot .tt-field-people dd { display: block; }
+.surface-slot .tt-fields .tt-people-list { margin: 0; }
+.surface-slot .tt-fields .tt-edit-label { height: var(--control-h); }
+/* TT-25: "Add a person" is a muted text trigger that opens the people popover (no native select);
+   the Board row is read-only text */
+.surface-slot .tt-add-person { color: var(--w-text-3); }
+.surface-slot .tt-add-person:hover { color: var(--w-text-2); }
+.surface-slot .tt-fields .tt-field-board dd { color: var(--w-text); }
+.surface-slot .tt-msheet .tt-fields .tt-people-list li { height: var(--control-h); }
+
+/* ---------- TT-66: the drawer's two layouts ----------
+   The owner, 2026-09-25 (#10 on prod: "too much information stacked vertically, I scroll before I reach
+   the description"). TaskPanel's `data-layout` is decided by the drawer's own width (prefs.js
+   `drawerLayout`), nothing removed from either:
+   - wide (880 px and up): the task on the left (title, description, subtasks, comments, history) and
+     its fields in a 280 px side column at the right, each a small label above its value; the column's
+     top stays in view while the task scrolls (sticky, `data-stick`: only while the whole column fits
+     the drawer's height, prefs.js `sideSticks`);
+   - compact (below 880 px, and the phone sheet): one column: the title, the fields as a two-column
+     grid (Status / Deadline, Board / Label, Author) and the assignees as one wrapping row of chips
+     under it, then the description, the subtasks, the comments.
+   TT-23's dt / dd stay; the fields' own controls are unchanged. */
+.surface-slot .tt-task[data-layout="wide"] {
+  display: grid; grid-template-columns: minmax(0, 1fr) 17.5rem; /* 280 px: the side column */
+  grid-template-rows: auto 1fr; grid-template-areas: "top side" "main side";
+  column-gap: var(--sp-8); align-items: start;
+}
+.surface-slot .tt-task[data-layout="wide"] > .tt-task-top { grid-area: top; min-width: 0; }
+.surface-slot .tt-task[data-layout="wide"] > .tt-task-side { grid-area: side; min-width: 0; }
+.surface-slot .tt-task[data-layout="wide"] > .tt-task-main { grid-area: main; min-width: 0; }
+/* sticky makes the column a stacking context: z-index 2 keeps its menus above the task's positioned bits
+   (TT-72: the pieces list is 1); top 0 is the drawer body's padding edge (a sticky box keeps its scroll
+   box's padding): 20 px under its top */
+.surface-slot .tt-task[data-layout="wide"][data-stick] > .tt-task-side { position: sticky; top: 0; z-index: 2; }
+/* in the wide form the description follows the title: the title's own margin is the gap to its rule;
+   its rule runs the column's width like the others, the text keeps its 62ch measure */
+.surface-slot .tt-task[data-layout="wide"] .tt-task-main > .tt-desc { margin-top: 0; max-width: none; }
+.surface-slot .tt-task[data-layout="wide"] .tt-desc > .tt-md { max-width: 62ch; }
+/* a field is its own block, the small label above the value (both layouts) */
+.surface-slot .tt-task .tt-fields { margin: 0; row-gap: var(--sp-3); }
+.surface-slot .tt-task .tt-field { display: block; min-width: 0; }
+.surface-slot .tt-task .tt-fields dt { display: block; min-height: 0; margin: 0 0 var(--sp-1); line-height: var(--lh-tight); }
+.surface-slot .tt-task .tt-fields dd { min-height: var(--control-h); }
+.surface-slot .tt-task[data-layout="wide"] .tt-fields { grid-template-columns: minmax(0, 1fr); row-gap: var(--sp-4); }
+.surface-slot .tt-task[data-layout="compact"] .tt-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-4);
+  grid-template-areas: "status deadline" "board label" "creator ." "people people";
+}
+.surface-slot .tt-task[data-layout="compact"] .tt-field-status { grid-area: status; }
+.surface-slot .tt-task[data-layout="compact"] .tt-field-deadline { grid-area: deadline; }
+.surface-slot .tt-task[data-layout="compact"] .tt-field-board { grid-area: board; }
+.surface-slot .tt-task[data-layout="compact"] .tt-field-label { grid-area: label; }
+.surface-slot .tt-task[data-layout="compact"] .tt-field-creator { grid-area: creator; }
+.surface-slot .tt-task[data-layout="compact"] .tt-field-people { grid-area: people; }
+/* the assignees: rows of disc + name in the side column; one wrapping row of chips in the compact
+   form (disc, name, the 24 px "x" that shows on hover or focus on the desktop, always on the phone) */
+.surface-slot .tt-task .tt-fields .tt-people-list li { height: var(--control-h); }
+.surface-slot .tt-task[data-layout="compact"] .tt-people-list { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.surface-slot .tt-task[data-layout="compact"] .tt-fields .tt-people-list li { height: calc(var(--avatar) + var(--sp-1)); gap: var(--sp-1); }
+.surface-slot .tt-task[data-layout="compact"] .tt-people-list li:not(.tt-people-add) {
+  padding: 0 0 0 calc(var(--sp-1) / 2); border-radius: var(--r-pill); background: var(--w-surface-2);
+}
+.surface-slot .tt-task[data-layout="compact"] .tt-person-name { padding-left: calc(var(--sp-1) / 2); color: var(--w-text); }
+.surface-slot .tt-task[data-layout="compact"] .tt-people-list .tt-remove {
+  display: inline-flex; align-items: center; justify-content: center; width: var(--sp-6); height: var(--sp-6); margin: 0; padding: 0;
+  border-radius: var(--r-pill); font-size: var(--fs-title); line-height: 1; text-decoration: none;
+}
+.surface-slot .tt-task[data-layout="compact"] .tt-people-list .tt-remove:hover { background: var(--w-surface-3); color: var(--w-text); }
+.surface-slot .tt-drawer .tt-task[data-layout="compact"] .tt-people-list .tt-remove { width: var(--sp-5); height: var(--sp-5); } /* a mouse target on the desktop: 20 px, so four chips and the "+" share a 480 px drawer's row */
+/* the add control: a muted "+" disc (dashed ring) after the people, named "Add assignee" */
+.surface-slot .tt-task .tt-add-person {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: var(--avatar); height: var(--avatar); margin: 0; padding: 0;
+  border: var(--bw) dashed var(--w-hairline-strong); border-radius: var(--r-pill);
+  font-size: 1rem; /* 16 px: a glyph like the discs' initials, pinned at every text step (TT-47) */ line-height: 1;
+}
+/* the "+" is drawn, not typeset: a font's "+" sits on its math axis, under the disc's centre
+   (2 px in Segoe UI); two 1.5 px bars in an 8 px square centre it in any font and at any zoom.
+   The character stays the span's text (its name is the control's aria-label). */
+.surface-slot .tt-task .tt-add-person > span { position: relative; display: block; flex: none; width: 0.5rem; height: 0.5rem; font-size: 0; }
+.surface-slot .tt-task .tt-add-person > span::before, .surface-slot .tt-task .tt-add-person > span::after {
+  content: ""; position: absolute; border-radius: 1px; background: currentColor;
+}
+.surface-slot .tt-task .tt-add-person > span::before { left: 0; right: 0; top: calc(50% - 0.75px); height: 1.5px; }
+.surface-slot .tt-task .tt-add-person > span::after { top: 0; bottom: 0; left: calc(50% - 0.75px); width: 1.5px; }
+@media (forced-colors: active) { /* forced colours repaint a background as Canvas: the bars keep the text's system colour */
+  .surface-slot .tt-task .tt-add-person > span { forced-color-adjust: none; }
+  .surface-slot .tt-task .tt-add-person > span::before, .surface-slot .tt-task .tt-add-person > span::after { background: CanvasText; }
+}
+.surface-slot .tt-task .tt-add-person:hover { color: var(--w-text); border-color: var(--w-text-3); }
+
+/* ---------- TT-23: the date picker (our own; the browser's is a white sheet) ----------
+   A popover inside .tt-page like every menu: month header with arrows, a
+   Monday-first grid, a typed DD.MM.YYYY field, Today and Clear. The selected
+   day wears the accent (outline or solid, as the pills); today has a hairline.
+   TT-25: on the same surface as the other popovers (the muted captions kept
+   4.5:1 there, not on surface-2); placed by the shared helper. */
+.surface-slot .tt-cal {
+  min-width: 0; width: max-content; max-height: none; overflow: visible;
+  max-width: calc(100vw - 2 * var(--gutter-compact)); /* TT-47: never wider than the phone; at Larger the typed field's text widens the picker (394 px), which the field then gives back */
+  padding: var(--sp-3); gap: var(--sp-2);
+  background: var(--w-surface); color: var(--w-text);
+  font-size: var(--fs-ui); font-weight: var(--fw-regular); line-height: var(--lh-ui); text-align: left; cursor: default;
+}
+.surface-slot .tt-cal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.surface-slot .tt-cal-title { font-size: var(--fs-body); font-weight: var(--fw-semibold); color: var(--w-text); }
+.surface-slot .tt-cal .tt-cal-nav {
+  width: var(--control-h); padding: 0; border-color: transparent; background: transparent;
+  color: var(--w-text-2); font-size: var(--fs-h2); line-height: 1;
+}
+.surface-slot .tt-cal .tt-cal-nav:hover { color: var(--w-text); background: var(--w-surface-3); }
+.surface-slot .tt-cal-grid { display: grid; }
+.surface-slot .tt-cal-row { display: grid; grid-template-columns: repeat(7, var(--cal-day)); }
+.surface-slot .tt-cal-wd {
+  height: var(--sp-6); display: flex; align-items: center; justify-content: center;
+  font-size: var(--fs-caption); font-weight: var(--fw-medium); color: var(--w-text-3); letter-spacing: 0.04em; text-transform: uppercase;
+}
+.surface-slot .tt-cal-cell { display: flex; }
+.surface-slot .tt-cal .tt-cal-day {
+  width: var(--cal-day); height: var(--cal-day); padding: 0;
+  border: var(--bw) solid transparent; border-radius: var(--r-1); background: transparent;
+  color: var(--w-text); font-size: var(--fs-ui); font-variant-numeric: var(--num);
+}
+.surface-slot .tt-cal .tt-cal-day:hover { background: var(--w-surface-3); }
+.surface-slot .tt-cal .tt-cal-day[data-outside] { color: var(--w-text-3); }
+.surface-slot .tt-cal .tt-cal-day[data-today] { border-color: var(--w-hairline-strong); }
+.surface-slot .tt-cal .tt-cal-day[data-selected] {
+  background: var(--accent-surface); border-color: var(--accent-line); color: var(--accent-line); font-weight: var(--fw-semibold);
+}
+:root[data-accent="solid"] .surface-slot .tt-cal .tt-cal-day[data-selected] { background: var(--accent-solid-fill); border-color: transparent; color: var(--accent-solid-ink); }
+.surface-slot .tt-cal .tt-cal-day:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
+.surface-slot .tt-cal-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--sp-1); align-items: center; }
+.surface-slot .tt-cal-input { width: 100%; min-width: 0; font-variant-numeric: var(--num); }
+.surface-slot .tt-cal-input[aria-invalid="true"] { border-color: var(--overdue); } /* the same red signal as an overdue date */
+.surface-slot .tt-date-trigger { display: inline-flex; align-items: center; min-height: var(--chip-h); }
+/* TT-33 (F9): a Done task's deadline says whether it was met: late in the overdue colour, on time muted */
+.surface-slot .tt-done-when { color: var(--w-text-3); white-space: nowrap; }
+.surface-slot .tt-done-when[data-late] { color: var(--w-overdue); }
+
+/* ============================================================
+   TT-31: the gear in the header (the text size, the agent kit, the API
+   token) and the task drawer's resizable left edge.
+   ============================================================ */
+/* the gear: an icon-only button the disc's size (24 px) after the person's name, in the bar's
+   secondary text colour; its hit area reaches one step further on each side (32 x 32) without moving the
+   bar's items; the focus ring of the bar's links */
+.tt-gear-anchor { position: relative; display: inline-flex; align-items: center; flex: none; }
+.tt-gear {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: var(--avatar); height: var(--avatar); margin: 0; padding: 0;
+  border: 0; border-radius: var(--r-1); background: transparent; color: var(--text-2); cursor: pointer;
+}
+.tt-gear::before { content: ""; position: absolute; inset: calc(-1 * var(--sp-1)); } /* the larger hit area */
+.tt-gear:hover, .tt-gear[aria-expanded="true"] { color: var(--text); }
+.tt-gear:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); } /* TT-33 (F16): the one ring */
+.tt-gear-glyph { display: block; width: var(--sp-4); height: var(--sp-4); fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+/* the menu: the popover of every menu (arm-a.css .tt-pop, scoped to the page, so its surface, border,
+   radius, shadow and padding are repeated here for the bar), under the gear, placed by the one helper
+   (components/popover.js placePopover: hugged to the gear's right edge, pinned inside the window on the phone);
+   above the drawer and the phone sheet */
+.tt-topbar .tt-pop {
+  position: absolute; top: calc(50% + var(--topbar-h) / 2 + var(--sp-1)); left: 0; z-index: calc(var(--z-drawer) + 10); /* the anchor sits in the bar's middle: the menu opens 4 px under the bar */
+  display: grid; gap: var(--sp-1); box-sizing: border-box;
+  width: 18rem; max-width: calc(100vw - 2 * var(--gutter-compact)); /* 288 px: the menu's width (its text wraps) */
+  padding: var(--sp-2); background: var(--surface); color: var(--text);
+  border: var(--bw) solid var(--hairline-strong); border-radius: var(--r-2); box-shadow: var(--shadow-pop);
+  font-family: var(--font); font-size: var(--fs-ui); font-weight: var(--fw-regular); line-height: var(--lh-ui);
+  white-space: normal; text-align: left; cursor: default;
+}
+.tt-topbar .tt-pop[data-align="end"] { left: auto; right: 0; }
+.tt-frame[data-frame="mobile"] .tt-topbar .tt-pop { top: calc(50% + var(--topbar-h-compact) / 2 + var(--sp-1)); }
+.tt-topbar .tt-pop[data-shift] { transform: translateX(var(--pop-shift, 0px)); }
+/* an item: the menus' option (arm-a.css .tt-opt: 30 px, TT-28), as a real button or link here (the
+   Name and kit rows; TT-74: the option groups are segmented rows, below) */
+.tt-gear-pop .tt-opt {
+  display: flex; align-items: center; gap: var(--sp-2); box-sizing: border-box; width: 100%; min-height: var(--control-h);
+  margin: 0; padding: 0 var(--sp-2); border: 0; border-radius: var(--r-1); background: transparent;
+  color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer;
+}
+.tt-gear-pop .tt-opt:hover { background: var(--surface-2); }
+.tt-gear-pop .tt-opt[data-static] { cursor: default; background: none; } /* TT-102: Microsoft connected, a fact, not an action */
+.tt-gear-pop .tt-opt:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); }
+.tt-gear-pop .tt-opt:disabled { cursor: default; color: var(--text-3); }
+.tt-gear-rule { height: 0; margin: var(--sp-1) 0; border: 0; border-top: var(--bw) solid var(--hairline); }
+/* the kit's and the token's rows: the icon, the name, a muted line under it */
+.tt-gear-pop .tt-gear-item { align-items: flex-start; padding: var(--sp-2); }
+.tt-gear-icon {
+  flex: none; width: var(--sp-4); height: var(--sp-4); margin-top: calc((var(--fs-ui) * var(--lh-ui) - var(--sp-4)) / 2);
+  fill: none; stroke: var(--text-2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.tt-gear-text { display: grid; gap: calc(var(--sp-1) / 2); min-width: 0; }
+.tt-gear-name { font-weight: var(--fw-medium); }
+.tt-gear-hint { font-size: var(--fs-meta); color: var(--text-3); }
+/* the phone's bar holds the gear too: the app's name yields first (it wraps out of the bar's one line
+   and is clipped when the items need its room: at 390 px it stays at the Normal step; on a 360 px phone
+   and at the larger steps the Q mark stands alone) */
+.tt-frame[data-frame="mobile"] .tt-logo {
+  flex: 0 1 auto; min-width: var(--logo-mark-compact); height: var(--logo-mark-compact);
+  flex-wrap: wrap; overflow: hidden;
+}
+/* the phone's create block at the larger steps: its four fields two by two (a quarter of the line cut the
+   UK word for Assign from the Large step up) */
+:root:where([data-text="large"], [data-text="larger"]) .tt-frame[data-frame="mobile"] .surface-slot .tt-mnew-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* the drawer's left edge is a grab handle (the window-splitter pattern): a 6 px hit area centred on the
+   drawer's 1 px edge, the col-resize cursor; a 2 px line shows on hover (--text-3), the focus ring on
+   keyboard focus, the accent line while dragging (the drop line's colour, TT-26); the page's reflow
+   padding follows the width at once while dragging (no 200 ms lag) */
+.surface-slot .tt-drawer-grip {
+  position: absolute; top: 0; bottom: 0; left: -4px; width: 6px; /* structural: the 6 px hit area over the 1 px edge */
+  z-index: 2; cursor: col-resize; touch-action: none;
+}
+.surface-slot .tt-drawer-grip::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - var(--focus-w) / 2); width: var(--focus-w);
+  background: transparent; transition: background-color var(--dur-1) var(--ease);
+}
+.surface-slot .tt-drawer-grip:hover::after { background: var(--w-text-3); }
+.surface-slot .tt-drawer-grip:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); } /* TT-33 (F16): the one ring */
+.tt-frame[data-resizing] .surface-slot .tt-drawer-grip::after { background: var(--accent-line); }
+.tt-frame[data-resizing], .tt-frame[data-resizing] * { cursor: col-resize; user-select: none; }
+.tt-frame[data-resizing] .tt-page { transition: none; }
+
+/* ---------- TT-34: the comment bubble ----------
+   At the right edge of the title cell on every row (nested rows too) and in the phone block's head: a
+   14 px speech bubble, --text-3 with no number while the task has no comments, --text with the count
+   once it has one (Monday's bubble). A 24 px target; a hover tint like the toggle's. */
+.surface-slot .tt-bubble {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1);
+  height: 24px; min-width: 24px; padding: 0 var(--sp-1); /* structural: the 24 px target */
+  margin: 0; border: 0; border-radius: var(--r-1); background: transparent;
+  color: var(--w-text-3); font-size: var(--fs-meta); font-weight: var(--fw-medium); font-variant-numeric: var(--num); line-height: 1;
+}
+.surface-slot .tt-bubble svg { width: 14px; height: 14px; /* structural: the glyph */ fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.surface-slot .tt-bubble[data-has] { color: var(--w-text); }
+.surface-slot .tt-bubble:hover { background: var(--w-surface-3); color: var(--w-text); }
+.surface-slot .tt-titlecell > .tt-bubble { margin-left: auto; border-left: var(--sp-2) solid transparent; background-clip: padding-box; }
+.surface-slot .tt-block-head > .tt-bubble { margin: 0; }
+
+/* ---------- TT-34: the row menu ----------
+   The three-dot button sits over the right end of a row's last cell, shown on the row's hover and focus
+   and while its menu is open, on the row's own tint so the cell's text runs under it; the phone block
+   keeps it in its head, always shown. The menu is one popover of the page (app.js), absolute against
+   the page and placed in window px by rowmenu.js (inside the gutters, left of the drawer, under the bar). */
+.surface-slot .tt-row-more {
+  position: absolute; top: 50%; right: var(--sp-1); width: 24px; height: 24px; margin-top: -12px; /* structural: the 24 px target */
+  display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--r-1);
+  background: var(--w-surface-2); color: var(--w-text-2); opacity: 0;
+}
+.surface-slot .tt-row-more svg { width: 16px; height: 16px; /* structural: the glyph */ fill: currentColor; }
+.surface-slot .tt-table tr:hover .tt-row-more, .surface-slot .tt-table tr:focus-within .tt-row-more,
+.surface-slot .tt-table tr[data-menu] .tt-row-more { opacity: 1; }
+.surface-slot .tt-table tr[data-selected] .tt-row-more, .surface-slot .tt-row-more:hover, .surface-slot .tt-row-more[data-open] { background: var(--w-surface-3); color: var(--w-text); }
+.surface-slot .tt-table tr[data-menu] td { background: var(--w-surface-2); }
+.surface-slot .tt-block-head > .tt-toggle-m:not(:last-child) { margin-right: 0; } /* the dots take the block's edge */
+.surface-slot .tt-block-head > .tt-row-more { position: static; flex: none; margin: -4px -8px 0 0; width: 32px; height: 32px; /* structural: the phone's target, centred on the title's first line, its dots at the block's edge */ opacity: 1; background: transparent; }
+.surface-slot .tt-rowmenu { position: absolute; left: 0; top: 0; min-width: 12.5rem; /* 200 px: the popovers' width */ z-index: var(--z-pop); }
+.surface-slot .tt-rowmenu-item { width: 100%; border: 0; background: transparent; font: inherit; font-size: var(--fs-ui); text-align: left; cursor: pointer; }
+.surface-slot .tt-rowmenu-item:hover, .surface-slot .tt-rowmenu-item:focus { background: var(--w-surface-2); outline: none; }
+.surface-slot .tt-rowmenu-item:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); }
+.surface-slot .tt-rowmenu-item[data-destructive] { color: var(--w-overdue); }
+
+/* ---------- TT-34: the column dividers ----------
+   Monday's boxes: a 1 px --hairline between every two cells of the head and of every row, so the people
+   and the deadline never touch. The head's divider is a grab handle (the drawer edge's window-splitter
+   pattern, TT-31): the col-resize cursor, the line in --hairline-strong on hover and while dragging, the
+   one focus ring on keyboard focus. TT-34b: the hit area is 12 px centred on the boundary (6 px into the
+   next header cell) and above everything in the head (the sort buttons, the chevrons), so a press within
+   5 px of the line grabs the divider and never sorts; the visible line stays 1 px, drawn over the
+   collapsed border. The last header cell's hit area stays inside the table (its right edge is the
+   table's own border: an overhang there would let the sheet scroll 6 px past the table). The widths the
+   person sets ride on the <col>s (app.js); with none set the title column takes the rest, never less
+   than 160 px: past that the table grows and its sheet scrolls sideways, no cell is chopped. */
+.surface-slot .tt-table tr > td + td, .surface-slot .tt-table tr > th + th { border-left: var(--bw) solid var(--w-hairline); }
+.surface-slot .tt-table th { position: relative; }
+.surface-slot .tt-col-grip {
+  position: absolute; top: 0; bottom: 0; right: -6px; width: 12px; /* structural: the 12 px hit area centred on the 1 px line */
+  z-index: 3; cursor: col-resize; touch-action: none;
+}
+.surface-slot .tt-col-grip::after {
+  content: ""; position: absolute; top: 0; bottom: 0; right: 5px; /* structural: over the collapsed border */ width: var(--bw);
+  background: transparent; transition: background-color var(--dur-1) var(--ease);
+}
+.surface-slot .tt-table th:last-child .tt-col-grip { right: -1px; /* structural: up to the table's outer edge, over its collapsed border */ }
+.surface-slot .tt-table th:last-child .tt-col-grip::after { right: 0; }
+.surface-slot .tt-col-grip:hover::after, .surface-slot .tt-col-grip:focus-visible::after,
+.tt-frame[data-col-resizing] .surface-slot .tt-col-grip:active::after { background: var(--w-hairline-strong); }
+.surface-slot .tt-col-grip:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); }
+.tt-frame[data-col-resizing], .tt-frame[data-col-resizing] * { cursor: col-resize; user-select: none; }
+.surface-slot .tt-sheet[data-scroll] { overflow-x: auto; overscroll-behavior-x: contain; }
+
+/* ---------- TT-57: the team's load on the load board ----------
+   One row between the context line and the table: a muted caption, then a chip per person with open
+   tasks (the disc, the name, the open count in the tabular figures, "1 late" in the overdue colour),
+   then the people with nothing open as muted names. The chips are pills of the controls' height (TT-70:
+   two lines high once one of them stacks); a click opens the popover of the person's open tasks by
+   board, placed at the chip (the row menu's way): the strip scrolls sideways on the phone and would clip
+   a popover inside it. */
+/* TT-70: --load-h is the chips' height, the controls' one line until a chip stacks two lines
+   (data-stacked, components/load.js): then every chip of the row, and the caption's box, is two lines of
+   the tight line height (the chip's text and the small size) plus 2 px above and below; it grows with
+   the text size (TT-47). The row's items sit at the top, so the caption shares the first row's top. */
+.surface-slot .tt-load {
+  --load-h: var(--control-h);
+  position: relative; display: flex; align-items: flex-start; gap: var(--sp-3); margin: var(--sp-3) 0 0;
+  font-size: var(--fs-ui); line-height: var(--lh-ui); color: var(--w-text-2);
+}
+.surface-slot .tt-load[data-stacked] {
+  --load-h: max(var(--control-h), calc((var(--fs-ui) + var(--fs-caption)) * var(--lh-tight) + var(--sp-1) + 2 * var(--bw)));
+}
+/* TT-64: the caption is the week's picker (below); it stays first, on the chips' first row */
+.surface-slot .tt-load-caption { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); min-height: var(--load-h); }
+/* TT-70 (owner: "stack the info"): on the desktop the chips wrap onto more rows under the first, never a
+   sideways scroll; the phone keeps TT-64's one line that scrolls (below). The strip's padding is the
+   focus ring's room (the phone's scroll box clips at it), the margin gives it back to the row */
+.surface-slot .tt-load-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); flex: 1 1 auto; min-width: 0;
+  padding: calc(var(--focus-w) + var(--focus-offset)); margin: calc(-1 * (var(--focus-w) + var(--focus-offset)));
+}
+/* TT-64 on the phone: one line that scrolls sideways, no scrollbar: the hidden ends fade instead, and a
+   mouse wheel over the strip moves it sideways (components/load.js) */
+.tt-frame[data-frame="mobile"] .surface-slot .tt-load-strip {
+  flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.tt-frame[data-frame="mobile"] .surface-slot .tt-load-strip::-webkit-scrollbar { display: none; }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-load-strip[data-after] { mask-image: linear-gradient(to right, black calc(100% - var(--sp-8)), transparent); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-load-strip[data-before] { mask-image: linear-gradient(to left, black calc(100% - var(--sp-8)), transparent); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-load-strip[data-before][data-after] {
+  mask-image: linear-gradient(to right, transparent, black var(--sp-8), black calc(100% - var(--sp-8)), transparent);
+}
+/* the chip: the disc, then its lines; the disc sits centred, 3 px from the pill's left edge at either
+   height (the one-line chip's place) */
+.surface-slot .tt-load-chip {
+  display: inline-flex; align-items: center; gap: var(--sp-2); flex: none;
+  height: auto; min-height: var(--load-h); padding: 0 var(--sp-3) 0 calc((var(--control-h) - var(--avatar)) / 2 - var(--bw));
+  border-radius: var(--r-pill); background: var(--w-surface); color: var(--w-text); white-space: nowrap; cursor: pointer;
+  font-variant-numeric: var(--num);
+}
+.surface-slot .tt-load-chip:hover { background: var(--w-surface-2); }
+.surface-slot .tt-load-chip[aria-expanded="true"] { background: var(--w-surface-3); border-color: var(--w-text-3); }
+.surface-slot .tt-load-chip:focus-visible { outline-offset: var(--focus-offset); }
+/* line 1 the name and the fraction, line 2 "1 late · +6 earlier" in the smallest size and the regular
+   weight (the owner's longest chip, the Russian "6/11 · 1 late · +6 earlier", stays under 200 px); the
+   chip is as wide as the longer line */
+.surface-slot .tt-load-lines { display: flex; flex-direction: column; align-items: flex-start; line-height: var(--lh-tight); }
+.surface-slot .tt-load-main { display: inline-flex; align-items: baseline; gap: var(--sp-2); }
+.surface-slot .tt-load-detail { font-size: var(--fs-caption); }
+.surface-slot .tt-load-n { font-weight: var(--fw-semibold); }
+.surface-slot .tt-load-late { color: var(--w-overdue); }
+.surface-slot .tt-load-dot { margin: 0 var(--sp-1); color: var(--w-text-3); font-weight: var(--fw-regular); } /* "1 late · +6 earlier": the two parts apart */
+.surface-slot .tt-load-free { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 0 var(--sp-1); flex: none; min-height: var(--load-h); color: var(--w-text-3); }
+.surface-slot .tt-load-free-label { margin-right: var(--sp-1); }
+.surface-slot .tt-load-idle { white-space: nowrap; }
+/* the popover: the person and their numbers, then one group per board (its name and count), each task a link */
+.surface-slot .tt-load-pop {
+  top: 0; left: 0; min-width: 16rem; max-width: 24rem; max-height: 30rem; /* 256 / 384 / 480 px: a busy person's week fits */
+  grid-template-columns: minmax(0, 1fr); /* a long title is cut with an ellipsis; it never widens the track past the popover */
+  white-space: normal; gap: 0;
+}
+.surface-slot .tt-load-head { margin: 0 0 var(--sp-1); padding: 0 var(--sp-2); font-size: var(--fs-ui); font-weight: var(--fw-semibold); color: var(--w-text); font-variant-numeric: var(--num); }
+.surface-slot .tt-load-group + .tt-load-group { margin-top: var(--sp-1); }
+.surface-slot .tt-load-board {
+  display: flex; align-items: baseline; gap: var(--sp-2); margin: var(--sp-2) 0 var(--sp-1); padding: 0 var(--sp-2);
+  font-size: var(--fs-meta); font-weight: var(--fw-medium); color: var(--w-text-3);
+}
+.surface-slot .tt-load-count { font-variant-numeric: var(--num); }
+.surface-slot .tt-load-tasks { margin: 0; padding: 0; list-style: none; }
+.surface-slot .tt-load-task { gap: var(--sp-3); min-width: 0; font-size: var(--fs-ui); color: var(--w-text); }
+.surface-slot .tt-load-task:hover { background: var(--w-surface-2); }
+.surface-slot .tt-load-task[data-sub] .tt-load-title::before { content: "\21B3\00A0"; color: var(--w-text-3); } /* a subtask: the hook arrow */
+.surface-slot .tt-load-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.surface-slot .tt-load-date { flex: none; font-size: var(--fs-meta); color: var(--w-text-2); font-variant-numeric: var(--num); }
+.surface-slot .tt-load-date[data-late] { color: var(--w-overdue); }
+/* the phone: the one line that scrolls (above); the popover fits the window */
+.tt-frame[data-frame="mobile"] .surface-slot .tt-load { margin: 0; }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-load-pop {
+  max-width: calc(100vw - 2 * var(--gutter-compact));
+  max-height: min(36rem, calc(100vh - 11rem)); /* the thumb-sized rows of a busy week, under the row on any phone */
+}
+.tt-frame[data-frame="mobile"] .surface-slot .tt-load-task { height: auto; min-height: var(--hit-min); } /* a thumb's target */
+
+/* ---------- TT-64: the load by week ----------
+   The caption is the week's picker: two arrows around the week's dates (a button that opens the month
+   calendar, "22-28.09"), then "This week" when away from it. A chip says the fraction done of the week's
+   total ("3/7": the done count in the ink, the slash and the total muted), then (TT-70: on its second
+   line) "2 late" and, on the current week, "+5 earlier" in the overdue colour; while another week's
+   answer is on its way the chips fade a little. The popover's groups: the debt (its heading in the
+   overdue colour), the boards, "No date" muted; a Done task muted after a green tick. The calendar is the date picker's grid (TT-23) with the
+   chosen week's row outlined in the accent and the hovered row lit: a click anywhere in it picks the week. */
+/* the picker: one pill of the chips' height and surface, the arrows and the dates inside it */
+.surface-slot .tt-load-nav {
+  display: inline-flex; align-items: stretch; height: var(--control-h);
+  border: var(--bw) solid var(--w-hairline-strong); border-radius: var(--r-pill); background: var(--w-surface);
+}
+.surface-slot .tt-load-nav button { height: 100%; border: 0; border-radius: var(--r-pill); background: transparent; }
+.surface-slot .tt-load-nav button:hover, .surface-slot .tt-load-dates[aria-expanded="true"] { background: var(--w-surface-2); }
+.surface-slot .tt-load-nav button:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
+.surface-slot .tt-load-arrow { display: inline-flex; align-items: center; justify-content: center; width: var(--sp-6); padding: 0; color: var(--w-text-2); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-load-arrow { width: var(--sp-8); } /* a thumb's width */
+.surface-slot .tt-load-arrow:hover { color: var(--w-text); }
+.surface-slot .tt-load-when { height: 100%; }
+.surface-slot .tt-load-dates { padding: 0 var(--sp-1); color: var(--w-text); font-weight: var(--fw-medium); font-variant-numeric: var(--num); white-space: nowrap; }
+.surface-slot .tt-load-now { margin-left: var(--sp-2); white-space: nowrap; }
+.surface-slot .tt-load-strip[data-waiting] > * { opacity: 0.6; }
+.surface-slot .tt-load-done { color: var(--w-text); }
+.surface-slot .tt-load-total { color: var(--w-text-3); font-weight: var(--fw-regular); }
+.surface-slot .tt-load-debt { color: var(--w-overdue); }
+.surface-slot .tt-load-group[data-kind="earlier"] .tt-load-board { color: var(--w-overdue); }
+/* TT-70: the "In work" group comes first, its heading in the working status's orange; each of its rows
+   names the board; a task in work under its deadline (or in No date) carries the small status pill
+   (TT-66's subtask pill), so the two rows read as one task */
+.surface-slot .tt-load-group[data-kind="working"] .tt-load-board { color: var(--status-working-fill); }
+.surface-slot .tt-load-where { flex: none; max-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-meta); color: var(--w-text-3); }
+.surface-slot .tt-load-status { flex: none; width: auto; height: var(--chip-h); padding: 0 var(--sp-2); }
+.surface-slot .tt-load-group[data-kind="undated"] .tt-load-task { color: var(--w-text-2); }
+.surface-slot .tt-load-task[data-done], .surface-slot .tt-load-task[data-done] .tt-load-date { color: var(--w-text-3); }
+.surface-slot .tt-load-tick { flex: none; margin-right: calc(var(--sp-1) - var(--sp-3)); color: var(--status-done-fill); } /* 4 px to the title */
+.surface-slot .tt-load-cal .tt-load-week { border-radius: var(--r-1); }
+.surface-slot .tt-load-cal .tt-load-week:hover { background: var(--w-surface-2); }
+.surface-slot .tt-load-cal .tt-load-week[data-chosen] { box-shadow: inset 0 0 0 var(--bw) var(--accent-line); }
+.surface-slot .tt-load-cal .tt-load-week[data-chosen] .tt-cal-day:not([data-outside]) { color: var(--accent-line); font-weight: var(--fw-semibold); }
+/* ============================================================
+   TT-52: the name the team sees, changed by the person (the owner, 2026-09-24: "a click on
+   your own name at the top right, or in the settings"): the bar's name is a button, the
+   "Your name" dialog (the delete dialog's frame), the gear's Name row (the kit row's shape).
+   ============================================================ */
+/* the bar's disc and name: a button that looks like the bar's text; the hover and the ring of
+   the bar's links (the name underlined, the one inset 2 px ring); 4 px of room around the disc
+   and the name inside the ring, taken back by a negative margin so nothing in the bar moves
+   (a 32 x 32 target around the phone's disc alone, like the gear's) */
+.tt-topbar .tt-me {
+  margin: calc(-1 * var(--sp-1)); padding: var(--sp-1);
+  border: 0; border-radius: var(--r-1); background: transparent;
+  font-family: inherit; font-size: var(--fs-ui); line-height: var(--lh-tight); color: var(--text-2);
+  cursor: pointer;
+}
+.tt-topbar .tt-me:hover, .tt-topbar .tt-me[aria-expanded="true"] { color: var(--text); }
+.tt-topbar .tt-me:hover .tt-name { text-decoration: underline; }
+.tt-topbar .tt-me:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); }
+/* the dialog: a heading, one line on what the name is for, the field, the refusal under it */
+.surface-slot .tt-name-dialog .tt-name-title { margin: 0 0 var(--sp-2); font-size: var(--fs-title); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
+.surface-slot .tt-name-dialog .tt-name-lead { margin: 0 0 var(--sp-4); font-size: var(--fs-ui); color: var(--w-text-2); }
+.surface-slot .tt-name-dialog .tt-name-input { display: block; width: 100%; height: auto; min-height: var(--sp-10); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-body); line-height: var(--lh-ui); }
+.surface-slot .tt-name-dialog .tt-name-input[aria-invalid="true"] { border-color: var(--overdue); } /* the calendar field's red signal */
+.surface-slot .tt-name-dialog .tt-name-error { margin: var(--sp-2) 0 0; font-size: var(--fs-ui); line-height: var(--lh-body); color: var(--w-overdue); }
+.surface-slot .tt-name-dialog .tt-dialog-actions { margin-top: var(--sp-5); }
+/* Save: the calm accent (TT-23: an orange outline on the dark surface; the solid variant a muted fill) */
+.surface-slot .tt-name-dialog .tt-name-save { padding: 0 var(--sp-4); background: var(--accent-surface); border-color: var(--accent-line); color: var(--accent-line); font-weight: var(--fw-semibold); }
+.surface-slot .tt-name-dialog .tt-name-save:hover { background: var(--accent-hover); }
+.surface-slot .tt-name-dialog .tt-name-save:disabled { border-color: var(--w-hairline-strong); color: var(--w-text-3); background: var(--accent-surface); }
+:root[data-accent="solid"] .surface-slot .tt-name-dialog .tt-name-save { background: var(--accent-solid-fill); border-color: transparent; color: var(--accent-solid-ink); }
+:root[data-accent="solid"] .surface-slot .tt-name-dialog .tt-name-save:hover { background: var(--accent-solid-hover); }
+/* the phone: the dialog between the gutters (the delete dialog's rule), thumb-sized field and buttons */
+.tt-frame[data-frame="mobile"] .surface-slot .tt-name-dialog { padding: var(--sp-5); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-name-dialog :where(.tt-name-input, button) { min-height: var(--hit-min); }
+/* the gear's Name row: the current name under "Name", wrapped when long (40 characters) */
+.tt-gear-pop .tt-gear-me { overflow-wrap: anywhere; }
+/* ============================================================
+   TT-74 (the owner: the gear's options took a lot of vertical room; "one row: aa - Aa - AA, and a
+   second row: Mine - All - Off"): each option group is one row (settings.js OptionRow): the head on
+   the left in the old caption's type, a segmented control of three cells on the right half (more
+   only when its labels need it, the head keeping its words), the chosen cell ringed in the accent
+   (the board pill's orange outline), the hover of the menu's items, the one inset 2 px ring. The
+   row is 30 px like the menu's rows, 44 px on the phone with every cell a 44 x 44 target
+   (DECISIONS, thumb-sized); nothing wraps and no label is cut. TT-67's Notifications section: the
+   mode's row, "Where" under it with Teams.
+   ============================================================ */
+.tt-gear-notify { display: grid; gap: var(--sp-1); }
+.tt-gear-row {
+  display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(50%, max-content); align-items: center;
+  column-gap: var(--sp-2); height: var(--control-h);
+}
+.tt-gear-head { padding-left: var(--sp-2); font-size: var(--fs-meta); font-weight: var(--fw-medium); color: var(--text-3); white-space: nowrap; }
+/* the control: a track in the strong hairline (an outline: it takes no room and no hit area from the
+   cells), the cells equal while their labels fit, each a whole column of the row's height */
+.tt-seg {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); height: 100%;
+  border-radius: var(--r-1); outline: var(--bw) solid var(--hairline-strong); outline-offset: calc(-1 * var(--bw));
+}
+/* a cell: its fill 2 px inside the track (an inset ring of the menu's surface), the label on one line */
+.tt-seg-cell {
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 100%;
+  margin: 0; padding: 0 var(--sp-1); border: 0; border-radius: var(--r-1);
+  background: transparent; box-shadow: inset 0 0 0 calc(2 * var(--bw)) var(--surface);
+  color: var(--text-2); font: inherit; line-height: 1; white-space: nowrap; cursor: pointer;
+}
+.tt-seg-cell:where(:not([data-selected])):hover { background: var(--surface-2); color: var(--text); }
+/* the chosen cell: a 1 px accent ring where the fill's edge is (under the 2 px one), no fill: never
+   the hover's grey (tt74.cjs reads the ring) */
+.tt-seg-cell[data-selected] { color: var(--text); box-shadow: inset 0 0 0 calc(2 * var(--bw)) var(--surface), inset 0 0 0 calc(3 * var(--bw)) var(--accent-line); }
+.tt-seg-cell:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); }
+/* the text size's cells: the same letters small, normal and large, pinned like the avatar's initials
+   (a picture of each step, the same pixels at every step: the row never moves while the size changes) */
+.tt-seg-cell[data-step] { font-weight: var(--fw-medium); }
+.tt-seg-cell[data-step="normal"] { font-size: 0.6875rem; } /* 11 px */
+.tt-seg-cell[data-step="large"] { font-size: 0.875rem; } /* 14 px */
+.tt-seg-cell[data-step="larger"] { font-size: 1.0625rem; } /* 17 px */
+/* the Name row keeps one height at every text step: its padding gives back what its two lines grow (8 px
+   above and under at Normal, 4 at Larger, the 1.25 of app.css's Larger step), so the rows under it stay
+   under the pointer while the size changes */
+.tt-gear-pop .tt-gear-item[data-action="name"] {
+  --gear-name-pad: calc((2 * var(--sp-1) + 1.25 * var(--lh-ui) * (0.8125rem + 0.75rem) - var(--lh-ui) * (var(--fs-ui) + var(--fs-meta))) / 2);
+  padding-top: var(--gear-name-pad); padding-bottom: var(--gear-name-pad);
+}
+.tt-frame[data-frame="mobile"] .tt-topbar .tt-gear-row { height: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .tt-topbar .tt-seg-cell { min-width: var(--hit-min); }
+
+/* ---------- TT-69 (UX round 3, F6; TT-66 T1 folded in): the phone ----------
+   a. The language list opens over an open task: the phone sheet (.tt-msheet) is --z-drawer, the list
+      takes the bar's popover level above it; a pick keeps the task open (the list is a .tt-pop, which the
+      page's outside-click rule leaves alone).
+   b. In the phone frame every tap target on the list and the sheet is at least --hit-min (44 px) tall,
+      and 44 px wide when it is an icon, as `elementFromPoint` sees it (not the box): the card's dots,
+      paperclip and comment bubble, the tabs, the board select, the filters and the search, the sheet's Back and
+      status, a chip's "x" and the "+", the status menu's, the row menu's and the language list's options,
+      the calendar's days, arrows and foot, Comment, the piece rows (the people picker's 30 px rows with a
+      disc stay: all of a team fits its 320 px list). A glyph keeps its size inside a 44 px box; a block whose look is fixed (the status
+      block, the chip's "x", the "+") carries the rest on a pseudo-element, and the gaps around those grow so
+      no two hit areas overlap. The row menu's destructive Delete keeps 8 px from the item above it. The
+      phone frame is the page's one phone width (PHONE_PX, 820 px); the desktop frame (the phone held
+      landscape, 1440) is unchanged; the load row keeps TT-70's rules (its calendar is left out). */
+.surface-slot .tt-lang-pop { z-index: calc(var(--z-drawer) + 10); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-block-head > :where(.tt-clip, .tt-bubble, .tt-row-more) {
+  min-width: var(--hit-min); height: var(--hit-min); margin: calc(-1 * var(--sp-3)) 0 calc(-1 * var(--sp-2));
+}
+.tt-frame[data-frame="mobile"] .surface-slot .tt-block-head > .tt-row-more { width: var(--hit-min); margin-right: calc(-1 * var(--sp-3)); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-mtoolbar .tt-tab { height: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-mtoolbar :where(select, input) { height: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-msheet .tt-back { min-height: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-msheet .tt-field-status .tt-status-block { position: relative; }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-msheet .tt-field-status .tt-status-block::before {
+  content: ""; position: absolute; left: 0; right: 0;
+  top: calc((var(--status-block-h) - var(--hit-min)) / 2 - 1px); bottom: calc((var(--status-block-h) - var(--hit-min)) / 2 - 1px);
+}
+.tt-frame[data-frame="mobile"] .surface-slot .tt-msheet .tt-people-list { gap: var(--sp-4) var(--sp-5); } /* 16 px between the rows, 20 px between the chips: the 44 px areas meet, never overlap */
+.tt-frame[data-frame="mobile"] .surface-slot .tt-msheet .tt-people-list :where(.tt-remove, .tt-add-person) { position: relative; }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-msheet .tt-people-list :where(.tt-remove, .tt-add-person)::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: var(--hit-min); height: var(--hit-min); transform: translate(-50%, -50%);
+}
+.tt-frame[data-frame="mobile"] .surface-slot :where(.tt-pop-status, .tt-lang-pop, .tt-rowmenu) .tt-opt { height: auto; min-height: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-rowmenu .tt-opt[data-destructive] { margin-top: var(--sp-1); } /* with the menu's 4 px gap: 8 px above Delete */
+.tt-frame[data-frame="mobile"] .surface-slot .tt-cal:not(.tt-load-cal) { --cal-day: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-cal:not(.tt-load-cal) .tt-cal-nav { width: var(--hit-min); height: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-cal:not(.tt-load-cal) .tt-cal-foot :where(input, button) { height: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-msheet .tt-composer-row .tt-btn-text { height: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-msheet .tt-piece { min-height: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-msheet .tt-piece .tt-piece-status::before { top: calc((var(--chip-h) - var(--hit-min)) / 2); bottom: calc((var(--chip-h) - var(--hit-min)) / 2); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-msheet .tt-piece-title { line-height: var(--hit-min); }
+/* TT-72: the add row's people chip is a 44 px target (its discs keep their size) */
+.tt-frame[data-frame="mobile"] .surface-slot .tt-msheet .tt-piece-who { position: relative; }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-msheet .tt-piece-who::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--hit-min)); height: var(--hit-min); transform: translate(-50%, -50%);
+}
+
+/* ---------- TT-38b: the statuses the team adds ----------
+   a. The palette. A status of the team's own has one name and one of Asana's 16 hues: its cell and its
+      block carry data-status="custom" and data-color="<hue>" (statuses.js `statusKind`, `statusColor`);
+      each hue sets the custom rule's three variables from its tokens (tokens.css --palette-*), and the
+      custom rule paints the cell, the block, the menu's hover and the ink focus ring the way the pastel
+      built-ins are painted. A name the page has no colour for yet wears cool grey (the variables'
+      :root values). The four built-ins keep their own rules above, untouched (palette.cjs). */
+.surface-slot [data-color="none"] { --status-custom-fill: var(--palette-none-fill); --status-custom-hover: var(--palette-none-hover); --status-custom-ink: var(--palette-none-ink); }
+.surface-slot [data-color="red"] { --status-custom-fill: var(--palette-red-fill); --status-custom-hover: var(--palette-red-hover); --status-custom-ink: var(--palette-red-ink); }
+.surface-slot [data-color="orange"] { --status-custom-fill: var(--palette-orange-fill); --status-custom-hover: var(--palette-orange-hover); --status-custom-ink: var(--palette-orange-ink); }
+.surface-slot [data-color="yellow-orange"] { --status-custom-fill: var(--palette-yellow-orange-fill); --status-custom-hover: var(--palette-yellow-orange-hover); --status-custom-ink: var(--palette-yellow-orange-ink); }
+.surface-slot [data-color="yellow"] { --status-custom-fill: var(--palette-yellow-fill); --status-custom-hover: var(--palette-yellow-hover); --status-custom-ink: var(--palette-yellow-ink); }
+.surface-slot [data-color="yellow-green"] { --status-custom-fill: var(--palette-yellow-green-fill); --status-custom-hover: var(--palette-yellow-green-hover); --status-custom-ink: var(--palette-yellow-green-ink); }
+.surface-slot [data-color="green"] { --status-custom-fill: var(--palette-green-fill); --status-custom-hover: var(--palette-green-hover); --status-custom-ink: var(--palette-green-ink); }
+.surface-slot [data-color="blue-green"] { --status-custom-fill: var(--palette-blue-green-fill); --status-custom-hover: var(--palette-blue-green-hover); --status-custom-ink: var(--palette-blue-green-ink); }
+.surface-slot [data-color="aqua"] { --status-custom-fill: var(--palette-aqua-fill); --status-custom-hover: var(--palette-aqua-hover); --status-custom-ink: var(--palette-aqua-ink); }
+.surface-slot [data-color="blue"] { --status-custom-fill: var(--palette-blue-fill); --status-custom-hover: var(--palette-blue-hover); --status-custom-ink: var(--palette-blue-ink); }
+.surface-slot [data-color="indigo"] { --status-custom-fill: var(--palette-indigo-fill); --status-custom-hover: var(--palette-indigo-hover); --status-custom-ink: var(--palette-indigo-ink); }
+.surface-slot [data-color="purple"] { --status-custom-fill: var(--palette-purple-fill); --status-custom-hover: var(--palette-purple-hover); --status-custom-ink: var(--palette-purple-ink); }
+.surface-slot [data-color="magenta"] { --status-custom-fill: var(--palette-magenta-fill); --status-custom-hover: var(--palette-magenta-hover); --status-custom-ink: var(--palette-magenta-ink); }
+.surface-slot [data-color="hot-pink"] { --status-custom-fill: var(--palette-hot-pink-fill); --status-custom-hover: var(--palette-hot-pink-hover); --status-custom-ink: var(--palette-hot-pink-ink); }
+.surface-slot [data-color="pink"] { --status-custom-fill: var(--palette-pink-fill); --status-custom-hover: var(--palette-pink-hover); --status-custom-ink: var(--palette-pink-ink); }
+.surface-slot [data-color="cool-gray"] { --status-custom-fill: var(--palette-cool-gray-fill); --status-custom-hover: var(--palette-cool-gray-hover); --status-custom-ink: var(--palette-cool-gray-ink); }
+.surface-slot .tt-table td.tt-cell-status[data-status="custom"] { background: var(--status-custom-fill); color: var(--status-custom-ink); }
+.surface-slot .tt-status-block[data-status="custom"] { background: var(--status-custom-fill); color: var(--status-custom-ink); }
+.surface-slot .tt-pop-status .tt-opt:hover .tt-status-block[data-status="custom"] { background: var(--status-custom-hover); }
+.surface-slot .tt-status-block[data-status="custom"]:focus-visible { outline-color: var(--status-custom-ink); }
+.surface-slot .tt-table td.tt-cell-status[data-status="custom"]:has(> .tt-fold:focus-visible) { outline-color: var(--status-custom-ink); }
+/* b. A long name (up to 24 characters) keeps the one status shape (TT-28 F11: the 120 x 28 block, the full
+      cell): cut with an ellipsis in the block, the pieces' pill and the cell, whole in the tooltip, the
+      aria-label and the Statuses window. The name is its own span inside the block, so only it is cut;
+      a built-in's word fits and draws exactly as before. */
+.surface-slot :where(.tt-status-block[data-status="custom"], .tt-status-muted) > .tt-status-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.surface-slot .tt-status-block[data-status="custom"] { padding: 0 var(--sp-2); }
+.surface-slot .tt-piece .tt-piece-status[data-status="custom"] { max-width: var(--status-block-w); }
+.surface-slot .tt-cell-status:where([data-status="custom"], [data-muted]) .tt-status { overflow: hidden; text-overflow: ellipsis; }
+/* c. "New status", the last line of every status menu (the owner, 2026-09-26: "yes, in the status list:
+      New"): not a status block (palette.cjs still counts four 120 x 28 blocks in the menu, and the
+      options' hover test never reaches it), a muted "+ New status" under a hairline, an option's height
+      (the phone's 44 px, below), reached with the menu's arrows. A menu longer than the popover's 320 px
+      scrolls its statuses under it: the line stays at the menu's foot (sticky, on the menu's surface), its
+      bottom on the popover's inner edge. A sticky box stops at its scroller's padding (arm-a.css .tt-pop:
+      --sp-2), so `bottom: 0` left an 8 px strip under the line where the scrolled statuses showed (the
+      review of TT-38b); the inset of minus that padding takes the strip. At the list's end the line sits
+      in its place, the padding under it empty (it is the last child). */
+.surface-slot .tt-status-new {
+  display: flex; align-items: center; gap: var(--sp-2); height: var(--control-h); padding: 0 var(--sp-2);
+  border-top: var(--bw) solid var(--w-hairline); border-radius: 0 0 var(--r-1) var(--r-1);
+  background: var(--w-surface); color: var(--w-text-2); font-size: var(--fs-ui); font-weight: var(--fw-regular);
+  position: sticky; bottom: calc(-1 * var(--sp-2)); cursor: pointer;
+}
+.surface-slot .tt-status-new:hover { background: var(--w-surface-2); color: var(--w-text); }
+.surface-slot .tt-status-new-mark { display: inline-flex; justify-content: center; width: var(--sp-4); font-size: var(--fs-body); line-height: 1; }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-pop-status .tt-status-new { height: auto; min-height: var(--hit-min); }
+/* the arrows: an option the focus moves to scrolls into view above the stuck line, not under it (focus()
+   scrolls to the scroller's edge less its scroll-padding; the line's height is the padding: 30 px, the
+   phone's 44). The menu has no sticky head, so the top keeps no padding. */
+.surface-slot .tt-pop-status { scroll-padding-bottom: var(--control-h); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-pop-status { scroll-padding-bottom: var(--hit-min); }
+/* d. The Statuses window: the name dialog's frame, 480 px on the desktop (a row holds the whole name, its
+      count and an admin's two words), between the gutters on the phone. The list: each status its block
+      (the whole name here: the block grows to it), "closes the task" and the count in the muted ink, an
+      admin's Rename and Delete at the row's end (they wrap under it when the row is short of room); the
+      delete's question opens under its row. The add row: the label, the field, the refusal under it, the
+      16 hues as squares (8 x 2 on the desktop, 4 x 4 of 44 px on the phone), the chosen one ringed and
+      ticked in its ink; Close and Add at the foot (Add in the calm accent, as the name dialog's Save). */
+.surface-slot .tt-statuses-dialog { top: 50%; width: min(30rem, calc(100vw - 2 * var(--gutter-compact))); max-height: calc(100% - 2 * var(--sp-4)); overflow-y: auto; } /* centred in the dock, never past its top or bottom: the list grows to 12 */
+.surface-slot .tt-statuses-dialog .tt-statuses-title { margin: 0 0 var(--sp-2); font-size: var(--fs-title); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
+.surface-slot .tt-statuses-dialog .tt-statuses-lead { margin: 0 0 var(--sp-4); font-size: var(--fs-ui); color: var(--w-text-2); }
+.surface-slot .tt-statuses-list { list-style: none; margin: 0 0 var(--sp-5); padding: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr) auto; column-gap: var(--sp-3); row-gap: var(--sp-1); }
+.surface-slot .tt-statuses-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; row-gap: var(--sp-1); min-height: var(--control-h); }
+.surface-slot .tt-statuses-row .tt-status-block { justify-self: start; width: auto; min-width: var(--status-block-w); max-width: 100%; padding: 0 var(--sp-2); }
+.surface-slot .tt-statuses-meta { display: inline-flex; flex-wrap: wrap; gap: 0 var(--sp-5); min-width: 0; overflow: hidden; font-size: var(--fs-ui); color: var(--w-text-3); font-variant-numeric: var(--num); }
+/* the dot before the count hangs in the gap: on one line it parts "closes the task" from the count; when
+   the count wraps (uk / ru beside an admin's two words) it hangs past the meta's left edge, clipped, so
+   no line ends or starts with a dot (tt38.cjs) */
+.surface-slot .tt-statuses-kind + .tt-statuses-count { position: relative; }
+.surface-slot .tt-statuses-kind + .tt-statuses-count::before { content: "·"; position: absolute; right: 100%; width: var(--sp-5); text-align: center; }
+.surface-slot .tt-statuses-acts { grid-column: 3; justify-self: end; display: inline-flex; gap: var(--sp-2); }
+.surface-slot .tt-statuses-act { font-size: var(--fs-ui); }
+.surface-slot .tt-statuses-rename { grid-column: 1 / 3; min-width: 0; height: var(--status-block-h); font-size: var(--fs-body); }
+.surface-slot .tt-statuses-rename[aria-invalid="true"], .surface-slot .tt-statuses-input[aria-invalid="true"] { border-color: var(--overdue); }
+.surface-slot .tt-statuses-error { grid-column: 1 / -1; flex-basis: 100%; margin: var(--sp-1) 0 0; font-size: var(--fs-ui); line-height: var(--lh-body); color: var(--w-overdue); }
+.surface-slot .tt-statuses-ask { grid-column: 1 / -1; flex-basis: 100%; margin: var(--sp-1) 0 var(--sp-2); padding: var(--sp-3); border: var(--bw) solid var(--w-hairline-strong); border-radius: var(--r-2); font-size: var(--fs-ui); }
+.surface-slot .tt-statuses-dialog .tt-statuses-ask p { margin: 0 0 var(--sp-3); }
+.surface-slot .tt-statuses-move { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-3); color: var(--w-text); }
+.surface-slot .tt-statuses-move select { min-width: var(--status-block-w); }
+.surface-slot .tt-statuses-ask .tt-dialog-actions { margin-top: 0; }
+.surface-slot .tt-statuses-add { display: grid; gap: var(--sp-2); padding-top: var(--sp-4); border-top: var(--bw) solid var(--w-hairline); }
+.surface-slot .tt-statuses-label { font-size: var(--fs-ui); font-weight: var(--fw-semibold); color: var(--w-text); }
+.surface-slot .tt-statuses-input { display: block; width: 100%; height: auto; min-height: var(--sp-10); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-body); line-height: var(--lh-ui); }
+.surface-slot .tt-statuses-add .tt-statuses-error { margin: 0; }
+.surface-slot .tt-swatches { display: grid; grid-template-columns: repeat(8, var(--status-block-h)); gap: var(--sp-2); margin-top: var(--sp-1); }
+.surface-slot .tt-swatch {
+  display: inline-flex; align-items: center; justify-content: center; width: var(--status-block-h); height: var(--status-block-h);
+  border-radius: var(--r-1); background: var(--status-custom-fill); color: var(--status-custom-ink); cursor: pointer;
+}
+.surface-slot .tt-swatch:hover { background: var(--status-custom-hover); }
+.surface-slot .tt-swatch[aria-checked="true"] { box-shadow: 0 0 0 var(--focus-w) var(--w-surface-2), 0 0 0 calc(2 * var(--focus-w)) var(--focus); } /* a ring around the chosen one, clear of its neighbours */
+.surface-slot .tt-swatch:focus-visible { outline-color: currentColor; } /* the ink ring on the pastel (the swatch's color is its ink) */
+.surface-slot .tt-swatch-tick { width: var(--sp-4); height: var(--sp-4); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.surface-slot .tt-statuses-dialog > .tt-dialog-actions { margin-top: var(--sp-5); }
+.surface-slot .tt-statuses-save { padding: 0 var(--sp-4); background: var(--accent-surface); border-color: var(--accent-line); color: var(--accent-line); font-weight: var(--fw-semibold); }
+.surface-slot .tt-statuses-save:hover { background: var(--accent-hover); }
+.surface-slot .tt-statuses-save:disabled { border-color: var(--w-hairline-strong); color: var(--w-text-3); background: var(--accent-surface); }
+:root[data-accent="solid"] .surface-slot .tt-statuses-save { background: var(--accent-solid-fill); border-color: transparent; color: var(--accent-solid-ink); }
+:root[data-accent="solid"] .surface-slot .tt-statuses-save:hover { background: var(--accent-solid-hover); }
+/* the phone: thumb-sized targets (DECISIONS, 44 px by elementFromPoint): the field, the buttons, the select,
+   the hues as a 4 x 4 grid of 44 px squares (200 px), Rename and Delete 8 px apart */
+.tt-frame[data-frame="mobile"] .surface-slot .tt-statuses-dialog { padding: var(--sp-5); transform: translateY(-50%); }
+/* the phone's rows: the block and its count, an admin's two words wrapping under them at the right */
+.tt-frame[data-frame="mobile"] .surface-slot .tt-statuses-list { grid-template-columns: minmax(0, 1fr); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-statuses-row { display: flex; flex-wrap: wrap; grid-column: auto; column-gap: var(--sp-3); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-statuses-acts { margin-left: auto; }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-statuses-rename { flex: 1 1 10rem; }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-statuses-dialog :where(input, select, button) { min-height: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-statuses-dialog .tt-statuses-act { min-width: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-swatches { grid-template-columns: repeat(4, var(--hit-min)); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-swatch { width: var(--hit-min); height: var(--hit-min); }
+/* e. TT-104: the Boards window, the Statuses window's twin (its frame, rows and words): a board's name
+      (the padlock on a private one) cut with an ellipsis, its open count and the "Team load" box in the
+      muted ink, the arrows, Rename and Delete at the row's end. The empty page's card: the login card's
+      frame, the field and the button on one line (stacked on the phone). */
+.surface-slot .tt-boards-dialog { width: min(34rem, calc(100vw - 2 * var(--gutter-compact))); }
+.surface-slot .tt-boards-list { grid-template-columns: minmax(0, 1fr) auto auto; }
+.surface-slot .tt-boards-name { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; font-size: var(--fs-body); color: var(--w-text); }
+.surface-slot .tt-boards-name .tt-lock { flex: none; width: var(--sp-4); height: var(--sp-4); fill: none; stroke: var(--accent-line); stroke-width: 2; }
+.surface-slot .tt-boards-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.surface-slot .tt-boards-meta { flex-wrap: nowrap; gap: var(--sp-3); align-items: center; }
+.surface-slot .tt-boards-load { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--w-text-2); cursor: pointer; white-space: nowrap; }
+.surface-slot .tt-boards-load input { margin: 0; accent-color: var(--accent-line); }
+.surface-slot .tt-boards-arrow { display: inline-flex; align-items: center; justify-content: center; min-width: var(--sp-6); }
+.surface-slot .tt-boards-arrow:disabled { opacity: 0.35; }
+/* A private board has no Delete: an invisible twin keeps its slot, so every row's actions align. */
+.surface-slot .tt-boards-slot { visibility: hidden; }
+.surface-slot .tt-boards-glyph { width: var(--sp-4); height: var(--sp-4); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.surface-slot .tt-first-board { max-width: 30rem; margin: var(--sp-10) auto 0; }
+.surface-slot .tt-first-form { display: flex; gap: var(--sp-2); }
+.surface-slot .tt-first-form .tt-statuses-input { flex: 1 1 auto; min-width: 0; }
+.surface-slot .tt-first-form .tt-statuses-save { flex: none; min-height: var(--sp-10); }
+.surface-slot .tt-first-board .tt-statuses-error { margin: var(--sp-3) 0 0; text-align: left; }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-boards-name { flex: 1 1 7rem; }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-first-board { margin: var(--sp-6) var(--gutter-compact) 0; }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-first-form { flex-direction: column; }
+/* f. TT-107: the Team page window, the Boards window's frame: one text area (the markdown as plain
+      text, monospaced so its tables line up, resizable in height only), under it where the text
+      comes from and its size against the cap (the overdue ink past it); "Back to the file" leads
+      the foot, Close and Save after it. */
+.surface-slot .tt-team-dialog { width: min(44rem, calc(100vw - 2 * var(--gutter-compact))); }
+.surface-slot .tt-team-text { min-height: 18rem; max-height: 60vh; resize: vertical; font-family: var(--font-mono); font-size: var(--fs-ui); font-weight: var(--fw-regular); line-height: var(--lh-body); color: var(--w-text-2); white-space: pre; overflow: auto; tab-size: 2; }
+.surface-slot .tt-team-text[aria-invalid="true"] { border-color: var(--overdue); }
+.surface-slot .tt-team-source { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-1) var(--sp-4); margin: var(--sp-2) 0 0; font-size: var(--fs-ui); color: var(--w-text-3); }
+.surface-slot .tt-team-dialog .tt-team-source + .tt-statuses-error { margin-top: var(--sp-3); }
+.surface-slot .tt-team-size { font-variant-numeric: var(--num); }
+.surface-slot .tt-team-size[data-over] { color: var(--w-overdue); }
+.surface-slot .tt-team-dialog > .tt-dialog-actions .tt-team-clear { margin-right: auto; }
+.surface-slot .tt-team-dialog .tt-team-ask { margin: var(--sp-4) 0 0; }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-team-text { min-height: 14rem; }
+
+/* ---------- TT-20b: files ----------
+   a. The row's paperclip: the Bubble's sibling (its 24 px target, its ink, the count), before it so the
+      bubbles stay one column; only on a task with files (row-parts.js `Clip`).
+   b. A row of files (the Files zone under the description, a comment's files, the comment box's tray): a
+      quiet wrapping row; a picture a --thumb square cropped to fit, any other file a chip (its name, then
+      its size in the muted ink) that downloads; its x a small round badge on its top-right corner,
+      shown on the file's hover and focus (always in the tray and on a touch screen), so the row keeps
+      its even gaps. A picture whose bytes are gone: the square says so.
+   c. The comment box: the tray between the box and the send row, a refused file's note in the overdue
+      ink, the question over 5 MB in the text ink with its two buttons; the paperclip before Comment. A
+      file's delete asks on one line under its row, its Delete in the overdue ink.
+   d. Files dragged over the open task: its dashed outline in the accent line.
+   e. The lightbox: the one position: fixed box of the page (a picture over everything, the bar too), the
+      near-black of the bar, the picture as large as the window leaves it, its bar above (the count, the
+      name, Download, the x), round previous / next buttons at its sides.
+   f. The phone: 44 px targets (the paperclip, a file's x and chip, the lightbox's buttons), the
+      lightbox's previous / next under the picture; a file's x beside it (no two targets overlap). */
+.surface-slot .tt-clip {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1);
+  height: 24px; min-width: 24px; padding: 0 var(--sp-1); /* structural: the Bubble's 24 px target */
+  margin: 0; border: 0; border-radius: var(--r-1); background: transparent;
+  color: var(--w-text); font-size: var(--fs-meta); font-weight: var(--fw-medium); font-variant-numeric: var(--num); line-height: 1;
+}
+.surface-slot .tt-clip svg { width: 14px; height: 14px; /* structural: the glyph, the Bubble's */ fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.surface-slot .tt-clip:hover { background: var(--w-surface-3); }
+.surface-slot .tt-titlecell > .tt-clip { margin-left: auto; border-left: var(--sp-2) solid transparent; background-clip: padding-box; }
+.surface-slot .tt-titlecell > .tt-clip + .tt-bubble { margin-left: 0; border-left-width: 0; }
+.surface-slot .tt-block-head > .tt-clip { margin: 0; }
+
+.surface-slot .tt-files-zone { border-top: var(--bw) solid var(--w-hairline); padding-top: var(--sp-4); margin-top: var(--sp-6); }
+.surface-slot .tt-files-zone .tt-zone-h { display: flex; align-items: center; }
+.surface-slot .tt-msheet .tt-files-zone { margin-top: var(--sp-3); padding-top: var(--sp-2); }
+.surface-slot .tt-files { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2) var(--sp-3); }
+.surface-slot .tt-files-zone .tt-files { margin-top: 0; }
+.surface-slot .tt-file { position: relative; display: inline-flex; align-items: flex-start; min-width: 0; max-width: 100%; }
+.surface-slot .tt-thumb {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; overflow: hidden;
+  width: var(--thumb); height: var(--thumb); padding: 0; margin: 0;
+  border: var(--bw) solid var(--w-hairline-strong); border-radius: var(--r-1); background: var(--w-surface-2);
+}
+.surface-slot .tt-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.surface-slot button.tt-thumb:hover { border-color: var(--w-text-3); }
+.surface-slot .tt-thumb[data-missing] { padding: var(--sp-1); cursor: default; }
+.surface-slot .tt-thumb-missing { font-size: var(--fs-caption); line-height: var(--lh-tight); color: var(--w-text-3); text-align: center; white-space: normal; }
+.surface-slot .tt-chip-file {
+  display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; max-width: 16rem; /* 256 px: a long name ellipsises */
+  height: var(--control-h); padding: 0 var(--sp-2); border: var(--bw) solid var(--w-hairline-strong); border-radius: var(--r-1);
+  background: var(--w-surface-2); color: var(--w-text); font-size: var(--fs-ui); line-height: var(--lh-tight);
+}
+.surface-slot a.tt-chip-file:hover { border-color: var(--w-text-3); }
+.surface-slot a.tt-chip-file:hover .tt-file-name { text-decoration: underline; }
+.surface-slot .tt-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* an HTML page: the name and size open it in a new tab, the arrow after them downloads it; the
+   12 px right padding keeps the arrow clear of the file's x at the chip's corner */
+.surface-slot .tt-chip-file[data-page] { gap: var(--sp-1); padding-right: var(--sp-3); }
+.surface-slot .tt-chip-file[data-page]:hover { border-color: var(--w-text-3); }
+.surface-slot .tt-file-open { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; align-self: stretch; color: inherit; text-decoration: none; }
+.surface-slot .tt-file-open:hover .tt-file-name { text-decoration: underline; }
+.surface-slot .tt-file-get {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: var(--sp-5); height: var(--sp-5); border-radius: var(--r-1); color: var(--w-text-3);
+}
+.surface-slot .tt-file-get:hover { background: var(--w-surface-3); color: var(--w-text); }
+.surface-slot .tt-file-get svg { width: 14px; height: 14px; /* structural: the glyph, the paperclip's */ fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.surface-slot .tt-file-size { flex: none; font-size: var(--fs-meta); color: var(--w-text-3); font-variant-numeric: var(--num); white-space: nowrap; }
+.surface-slot .tt-file-x {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: var(--sp-5); height: var(--sp-5); padding: 0; margin: 0 0 0 var(--sp-1);
+  border: 0; border-radius: var(--r-1); background: transparent; color: var(--w-text-3); font-size: var(--fs-title); line-height: 1;
+}
+.surface-slot .tt-file > .tt-file-x {
+  position: absolute; top: calc(-1 * var(--sp-2)); right: calc(-1 * var(--sp-2)); margin: 0;
+  border: var(--bw) solid var(--w-hairline-strong); border-radius: var(--r-pill); background: var(--w-surface-3); color: var(--w-text-2);
+  font-size: var(--fs-ui); opacity: 0; transition: opacity var(--dur-1) var(--ease);
+}
+.surface-slot .tt-file:hover > .tt-file-x, .surface-slot .tt-file:focus-within > .tt-file-x, .surface-slot .tt-tray .tt-file > .tt-file-x { opacity: 1; }
+.surface-slot .tt-file-x:hover, .surface-slot .tt-file > .tt-file-x:hover { color: var(--w-text); }
+.surface-slot .tt-file-note .tt-file-x:hover { background: var(--w-surface-3); }
+@media (hover: none) { .surface-slot .tt-file > .tt-file-x { opacity: 1; } }
+.surface-slot .tt-comment .tt-files { margin-top: var(--sp-2); }
+
+.surface-slot .tt-composer > :where(.tt-tray, .tt-file-ask) { align-self: stretch; }
+.surface-slot .tt-tray .tt-files { margin-top: 0; }
+.surface-slot :where(.tt-file-confirm, .tt-file-ask, .tt-file-note) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3);
+  margin: var(--sp-2) 0 0; font-size: var(--fs-ui); line-height: var(--lh-body); color: var(--w-text);
+}
+.surface-slot .tt-composer > .tt-file-ask { margin-top: 0; }
+.surface-slot .tt-file-note { gap: var(--sp-1); color: var(--w-overdue); }
+.surface-slot .tt-file-note-text, .surface-slot .tt-file-ask-text { min-width: 0; overflow-wrap: anywhere; }
+.surface-slot .tt-file-note-text { flex: 1; } /* the note's x keeps its place at the row's end, a long note or a short one */
+.surface-slot .tt-file-ask-names { color: var(--w-text-3); }
+.surface-slot .tt-file-confirm .tt-btn-text[data-destructive] { color: var(--w-overdue); font-weight: var(--fw-semibold); }
+.surface-slot .tt-file-input { display: none; }
+.surface-slot .tt-attach {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: var(--control-h); height: var(--control-h); padding: 0; border: 0; border-radius: var(--r-1); background: transparent; color: var(--w-text-2);
+}
+.surface-slot .tt-attach svg { width: 16px; height: 16px; /* structural: the glyph */ fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.surface-slot .tt-attach:hover { background: var(--w-surface-3); color: var(--w-text); }
+
+.surface-slot .tt-task[data-drop] { outline: var(--drop-outline); outline-offset: var(--sp-2); border-radius: var(--r-2); } /* in the drawer's and the sheet's padding, clear of the labels */
+
+.surface-slot .tt-lightbox {
+  position: fixed; inset: 0; z-index: calc(var(--z-drawer) + 20); /* over the bar and the drawer */
+  display: flex; flex-direction: column; background: var(--bar); color: var(--text);
+}
+.surface-slot .tt-lightbox-bar { flex: none; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-5); font-size: var(--fs-ui); color: var(--text-2); }
+.surface-slot .tt-lightbox-count { flex: none; color: var(--text); font-weight: var(--fw-medium); font-variant-numeric: var(--num); }
+.surface-slot .tt-lightbox-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.surface-slot .tt-lightbox-dl { flex: none; color: var(--link); font-weight: var(--fw-medium); }
+.surface-slot .tt-lightbox-dl:hover { text-decoration: underline; }
+.surface-slot .tt-lightbox :where(.tt-lightbox-close, .tt-lightbox-step) {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: var(--sp-10); height: var(--sp-10); padding: 0; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text);
+}
+.surface-slot .tt-lightbox .tt-lightbox-close { font-size: var(--fs-h2); line-height: 1; }
+.surface-slot .tt-lightbox .tt-lightbox-step { background: var(--surface-2); }
+.surface-slot .tt-lightbox :where(.tt-lightbox-close, .tt-lightbox-step):hover:not(:disabled) { background: var(--surface-3); }
+.surface-slot .tt-lightbox .tt-lightbox-step:disabled { background: transparent; color: var(--text-3); }
+.surface-slot .tt-lightbox-step svg { width: 16px; height: 16px; /* structural: the glyph */ fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.surface-slot .tt-lightbox-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: 0 var(--sp-5) var(--sp-5); }
+.surface-slot .tt-lightbox-img { display: block; min-width: 0; max-width: 100%; max-height: calc(100vh - var(--sp-16) - var(--sp-5)); /* the bar and the stage's foot */ object-fit: contain; }
+.surface-slot .tt-lightbox-missing { margin: 0; font-size: var(--fs-body); color: var(--text-3); }
+
+.tt-frame[data-frame="mobile"] .surface-slot .tt-attach { width: var(--hit-min); height: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-file-x { width: var(--hit-min); height: var(--hit-min); margin-left: 0; }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-file > .tt-file-x { position: static; border: 0; background: transparent; color: var(--w-text-3); font-size: var(--fs-title); opacity: 1; }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-chip-file { height: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-chip-file[data-page] { padding-right: 0; }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-file-get { width: var(--hit-min); height: 100%; } /* the phone's tap: the chip's full height */
+.tt-frame[data-frame="mobile"] .surface-slot :where(.tt-file-confirm, .tt-file-ask) .tt-btn-text { min-height: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-lightbox-bar { gap: var(--sp-2); padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--gutter-compact); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-lightbox :where(.tt-lightbox-close, .tt-lightbox-step) { width: var(--hit-min); height: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-lightbox-dl { display: inline-flex; align-items: center; min-height: var(--hit-min); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-lightbox-stage { flex-wrap: wrap; align-content: center; row-gap: var(--sp-3); padding: 0 var(--gutter-compact) var(--sp-3); }
+.tt-frame[data-frame="mobile"] .surface-slot .tt-lightbox-img, .tt-frame[data-frame="mobile"] .surface-slot .tt-lightbox-missing { order: -1; flex: 0 0 100%; max-height: calc(100vh - 3 * var(--hit-min) - var(--sp-8)); /* the bar, the buttons' row and the gaps */ }
+
+/* ============================================================
+   TT-93: a private board looks like a public one plus a stroked padlock wherever its
+   name shows (the switcher's pill, the Board cell, the phone card, the drawer's Board
+   row, the gear's item, the viewers dialog's title); the padlock alone wears the house
+   accent, --accent-line (the owner, 2026-10-05: the lock in the orange already used, no
+   second accent). The padlock's own look holds wherever it mounts (the gear's menu is the
+   header's, outside .surface-slot); the board's contextual rules below stay scoped.
+   ============================================================ */
+.tt-lock {
+  display: inline-block; width: 0.95em; height: 0.95em; margin-right: 0.3em; vertical-align: -0.12em;
+  color: var(--accent-line); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+:root[data-accent="solid"] .surface-slot .tt-pill[data-selected] .tt-lock { color: inherit; } /* the muted orange fill: the ink */
+/* the gear's item: a fixed 20 px at every text step, centred on the title's first line and on the
+   name and kit rows' 16 px glyph column (.tt-gear-icon), so the gap and the text column stay theirs */
+.tt-gear-pop .tt-gear-item .tt-lock { flex: none; width: 20px; height: 20px; margin: calc((var(--fs-ui) * var(--lh-ui) - 20px) / 2) calc((var(--sp-4) - 20px) / 2) 0; } /* structural: the 20 px glyph */
+.surface-slot .tt-viewers-dialog .tt-name-title .tt-lock { vertical-align: -0.08em; }
+.surface-slot .tt-viewers-list { margin: 0; padding: 0; list-style: none; max-height: 50vh; overflow-y: auto; }
+.surface-slot .tt-viewers-person { display: flex; align-items: center; gap: var(--sp-3); min-height: 44px; padding: 0 var(--sp-2); font-size: var(--fs-body); cursor: pointer; }
+.surface-slot .tt-viewers-person input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent-line); }
+.surface-slot .tt-mention-unseen { margin: var(--sp-1) 0 0; font-size: var(--fs-ui); line-height: var(--lh-body); color: var(--w-text-2); } /* TT-93: not notified */
+/* TT-93: the phone's board picker: the pill's padlock over the select's left edge while a
+   private board is chosen, the option list plain */
+.surface-slot .tt-mtoolbar .tt-mhead .tt-board-pick { position: relative; display: flex; flex: 1; min-width: 0; }
+.surface-slot .tt-board-pick .tt-lock { position: absolute; left: var(--sp-3); top: 50%; transform: translateY(-50%); pointer-events: none; }
+.surface-slot .tt-board-pick[data-private] .tt-board-select { padding-left: calc(var(--sp-3) + 1.35em); }

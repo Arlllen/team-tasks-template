@@ -1,0 +1,26 @@
+[project]
+name = "team-tasks"
+version = "0.1.0"
+description = "A primitive task tracker for a small team: boards, a Telegram bot, a CLI for agents"
+requires-python = ">=3.13"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = [".worktrees", "cli", "data", "_work"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.pyright]
+include = ["app", "scripts", "tests"]
+typeCheckingMode = "standard"
+pythonVersion = "3.13"
+# Local runs resolve imports from the repo venv; CI has no .venv and falls back
+# to the interpreter on PATH (pyright only prints a notice, exit code unaffected).
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

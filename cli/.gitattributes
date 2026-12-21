@@ -1,0 +1,4 @@
+* text=auto eol=lf
+# Byte-exact fixtures: a UTF-8 BOM plus CRLF line ends are what these test.
+test/fixtures/description-bom.md -text
+test/fixtures/home-bom/.team-tasks.json -text

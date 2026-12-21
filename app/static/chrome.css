@@ -1,0 +1,139 @@
+/* App copy of _work/design/kit/chrome.css (kit frozen at commit 589a594 for TT-07,
+   accepted Arm A), unchanged. The design folder keeps its copy. The app sets
+   the same frame attributes the mockups set (data-frame, data-logo, data-lang);
+   app-only overrides (a real phone viewport instead of the 390 px device,
+   :hover / :focus-visible twins of the data-* states) live in app.css. */
+
+/* ============================================================
+   Team Tasks - frozen chrome, round 2 (the Questera bar)
+   ------------------------------------------------------------
+   Linked by every frame right after tokens.css, and by every states
+   sheet. Every chrome rule is scoped by [data-frame="board"|"login"|
+   "mobile"] so all three chromes sit on one sheet without colliding.
+
+   Frame attributes an arm may SET (never anything else in the chrome):
+     data-logo="mark" | "wordmark"   which logo asset shows in the bar
+     data-sheet="light"              light working area under the dark bar (Arm B)
+     data-lang="en" | "uk" | "ru"    which language is active in the switcher
+   A generator never edits this file. Tokens only; raw px only structural.
+   ============================================================ */
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: var(--fw-regular);
+}
+
+/* ---------- shared pieces ---------- */
+.tt-frame { display: flex; flex-direction: column; }
+.tt-topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  background: var(--bar);
+  color: var(--text);
+  border-bottom: var(--bw) solid var(--hairline-strong);
+}
+.tt-logo { display: inline-flex; align-items: center; gap: var(--sp-3); color: var(--text); text-decoration: none; white-space: nowrap; }
+.tt-logo img { display: block; }
+.tt-logo-mark { width: var(--logo-mark); height: var(--logo-mark); }
+.tt-logo-word { height: var(--logo-word-h); width: auto; }
+[data-logo="mark"] .tt-logo-word { display: none; }
+[data-logo="wordmark"] .tt-logo-mark { display: none; }
+.tt-app { font-size: var(--fs-title); font-weight: var(--fw-semibold); line-height: var(--lh-tight); letter-spacing: 0.01em; }
+.tt-spacer { flex: 1; }
+
+/* language switcher: flag glyph + code, the active one carries the brand underline */
+.tt-langs { display: flex; align-items: center; gap: var(--sp-2); }
+.tt-lang {
+  display: inline-flex; align-items: center; gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-1);
+  color: var(--text-2); font-size: var(--fs-meta); font-weight: var(--fw-medium); line-height: var(--lh-tight);
+  text-decoration: none; white-space: nowrap;
+  background-image: none; background-repeat: no-repeat; background-position: bottom; background-size: 100% var(--focus-w);
+}
+.tt-lang .tt-flag { width: var(--flag-w); height: var(--flag-h); display: block; border-radius: var(--r-1); overflow: hidden; }
+.tt-flag .f-b { fill: var(--flag-gb-field); }
+.tt-flag .f-w { stroke: var(--flag-gb-fimbriation); fill: none; }
+.tt-flag .f-r { stroke: var(--flag-gb-cross); fill: none; }
+.tt-flag .f-ub { fill: var(--flag-ua-top); }
+.tt-flag .f-uy { fill: var(--flag-ua-bottom); }
+[data-lang="en"] .tt-lang[data-code="en"],
+[data-lang="uk"] .tt-lang[data-code="uk"],
+[data-lang="ru"] .tt-lang[data-code="ru"] { color: var(--text); background-image: var(--brand-gradient); }
+.tt-lang[data-hovered] { color: var(--text); }
+.tt-lang[data-focus-visible], .tt-link[data-focus-visible], .tt-logo[data-focus-visible] {
+  outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-offset); border-radius: var(--r-1);
+}
+
+/* the signed-in person: avatar disc + name; the disc classes are shared with the surface */
+.tt-me { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--text-2); font-size: var(--fs-ui); white-space: nowrap; }
+.tt-disc {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: var(--avatar); height: var(--avatar); border-radius: var(--r-pill);
+  font-size: var(--fs-caption); font-weight: var(--fw-semibold); line-height: 1; letter-spacing: 0.02em;
+  box-shadow: 0 0 0 var(--bw) var(--disc-ring);
+}
+.tt-disc[data-disc="1"] { background: var(--disc-1); color: var(--disc-1-ink); }
+.tt-disc[data-disc="2"] { background: var(--disc-2); color: var(--disc-2-ink); }
+.tt-disc[data-disc="3"] { background: var(--disc-3); color: var(--disc-3-ink); }
+.tt-disc[data-disc="4"] { background: var(--disc-4); color: var(--disc-4-ink); }
+.tt-disc[data-disc="5"] { background: var(--disc-5); color: var(--disc-5-ink); }
+.tt-disc[data-disc="6"] { background: var(--disc-6); color: var(--disc-6-ink); }
+.tt-link { color: var(--text-2); font-size: var(--fs-ui); text-decoration: none; white-space: nowrap; }
+.tt-link[data-hovered] { color: var(--text); text-decoration: underline; }
+
+.tt-page { flex: 1; min-width: 0; position: relative; } /* containing block for overlays (drawer, phone sheet, dialogs): position: absolute against it, never fixed */
+.surface-slot { min-width: 0; }
+[data-sheet="light"] .tt-page { background: var(--sheet-canvas); color: var(--sheet-text); }
+
+/* ---------- board: desktop 1440 x 900, survives 1280 ---------- */
+[data-frame="board"] { min-height: 100vh; }
+[data-frame="board"] .tt-topbar {
+  height: var(--topbar-h);
+  padding: 0 var(--gutter);
+  position: sticky; top: 0; z-index: var(--z-topbar);
+}
+[data-frame="board"] .tt-page { padding: var(--sp-5) var(--gutter) var(--sp-10); }
+
+/* ---------- login: also continue, not approved, link expired ---------- */
+[data-frame="login"] { min-height: 100vh; }
+[data-frame="login"] .tt-topbar { height: var(--topbar-h); padding: 0 var(--gutter); }
+[data-frame="login"] .tt-page {
+  display: flex; align-items: center; justify-content: center;
+  padding: var(--sp-10) var(--gutter);
+}
+[data-frame="login"] .surface-slot { width: 100%; max-width: var(--card-w); }
+
+/* ---------- mobile: a 390 px device centred on a stage ---------- */
+.tt-stage {
+  min-height: 100vh;
+  padding: var(--sp-6);
+  background: var(--surface-3);
+  display: flex; justify-content: center; align-items: flex-start;
+}
+[data-frame="mobile"] {
+  box-sizing: content-box;     /* the 390 px is the INNER width; the device edge sits outside it */
+  width: var(--phone-w);
+  flex: 0 0 var(--phone-w);
+  min-height: 844px; /* structural: iPhone-class viewport height, so a shot shows a full screen */
+  background: var(--canvas);
+  border: var(--bw) solid var(--hairline-strong);
+  border-radius: var(--r-3);
+  overflow: hidden;
+}
+[data-frame="mobile"][data-sheet="light"] { background: var(--sheet-canvas); }
+[data-frame="mobile"] .tt-topbar { height: var(--topbar-h-compact); flex: 0 0 var(--topbar-h-compact); gap: var(--sp-3); padding: 0 var(--gutter-compact); }
+[data-frame="mobile"] .tt-logo-mark { display: block; width: var(--logo-mark-compact); height: var(--logo-mark-compact); }  /* compact: always the mark, whatever data-logo says (the wordmark does not fit 390 px) */
+[data-frame="mobile"] .tt-logo-word { display: none; }
+[data-frame="mobile"] .tt-app { font-size: var(--fs-body); }
+[data-frame="mobile"] .tt-me .tt-name { display: none; }         /* compact: the disc alone */
+[data-frame="mobile"][data-lang="en"] .tt-lang:not([data-code="en"]),
+[data-frame="mobile"][data-lang="uk"] .tt-lang:not([data-code="uk"]),
+[data-frame="mobile"][data-lang="ru"] .tt-lang:not([data-code="ru"]) { display: none; }  /* compact: the current language only */
+[data-frame="mobile"] .tt-page { padding: var(--sp-3) var(--gutter-compact) var(--sp-8); overflow-x: hidden; }

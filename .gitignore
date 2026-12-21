@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+node_modules/
+# the tracker's data (tasks.db, backups, files) and local secrets: never committed
+data/
+data-*/
+.env
+.env.*
+!.env.example
+# an agent kit's config holds a person's API token
+tasks.config.json

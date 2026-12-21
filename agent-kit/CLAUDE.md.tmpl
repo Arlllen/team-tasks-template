@@ -1,0 +1,153 @@
+{WITH_KEY}
+Open this folder in Claude Code and approve the `team-tasks` server once:
+the tracker's tools are then yours, acting as {PERSON} (`.mcp.json` holds
+the address and {NAME}'s key; nothing to install). Call `get_contract`
+first: it says who you act for, the team, the boards, the statuses and the
+rules, and it outranks this file. If the tools are deferred, load them by
+their exact names (step 1).
+
+{END}
+{WITHOUT_KEY}
+This folder is the task tracker kit of {PERSON}, fetched with an API token,
+so it carries no token: `tasks.config.json` has the address and `"token":
+null`, and `.mcp.json` names the `team-tasks` server without a key (its
+tools answer 401 until it has one). Run it from a place where {NAME}'s
+token is set (env `TASKS_TOKEN` or `~/.team-tasks.json`: the token the kit
+was fetched with is that key); `node tasks.mjs upgrade` then writes it into
+both files, and the kit carries it from then on. Start with `node tasks.mjs
+me` to see who you act for, then read the rest.
+
+{END}
+1. Make the tools available. Check your tool list for the fifteen `team-tasks` tools; if they are deferred, load them with ToolSearch by their exact names, `select:mcp__team-tasks__get_contract,mcp__team-tasks__list_tasks,mcp__team-tasks__get_task,mcp__team-tasks__get_load,mcp__team-tasks__search_tasks,mcp__team-tasks__get_task_links,mcp__team-tasks__create_task,mcp__team-tasks__update_task,mcp__team-tasks__update_tasks,mcp__team-tasks__add_comment,mcp__team-tasks__attach_file,mcp__team-tasks__move_task,mcp__team-tasks__reorder_tasks,mcp__team-tasks__create_board,mcp__team-tasks__delete_task` (a `get_contract` of another server is not this tracker's). If they are there, skip this step.
+{WITH_KEY}
+   If they are not and this kit's folder is your session's own folder, `team-tasks` waits there
+   for one approval (`mcp list` shows it pending): Claude Code asks once whether to trust this
+   folder's server; the user-scope lines below need no click and cover every other folder.
+   Otherwise register the server yourself, now, with the lines below, one at a time and as they
+   are, in bash (Git Bash on Windows; Claude Code names its own program in `CLAUDE_CODE_EXECPATH`
+   in the bash it runs). Run them from this kit's folder, the folder that holds this file (`cd`
+   there first): the key is read from its `./.mcp.json`, so no command line carries it.
+   `"${CLAUDE_CODE_EXECPATH:-claude}" mcp remove team-tasks -s user` (an older kit or another key; it may answer that there is none: go on)
+   `"${CLAUDE_CODE_EXECPATH:-claude}" mcp add --transport http team-tasks "{PUBLIC_URL}/mcp?kit={KIT}" --header "Authorization: $(grep -o 'Bearer [^"]*' ./.mcp.json)" --scope user`
+   (user scope: the tools then follow your person into every session on this machine); then check
+   from your home folder, since here `mcp list` shows the kit's own entry, waiting for approval:
+   `(cd ~ && "${CLAUDE_CODE_EXECPATH:-claude}" mcp list)` must show `team-tasks` as Connected; if it
+   does not, that line says why (never `mcp get` for it: it prints the key).
+   Then load the tools as above. If they are still not in your list: a session loads its servers
+   when it starts, so finish your person's errands now with the CLI (`node tasks.mjs`, if
+   `node --version` answers) or the HTTP API in `README.md`, and tell your person once that the
+   tracker's tools come with their next session, in any folder.
+{END}
+{WITHOUT_KEY}
+   If they are not, or they answer 401: this kit's `.mcp.json` carries no key yet. Put
+   the key where the CLI looks (env `TASKS_TOKEN` or `~/.team-tasks.json`: the token this
+   kit was fetched with), run `node tasks.mjs upgrade` in this folder (it writes the key
+   into `tasks.config.json` and `.mcp.json`), then register the server from the `.mcp.json`
+   it wrote with the two `claude mcp` lines it prints, one at a time.
+{END}
+   In PowerShell without bash, or when `"${CLAUDE_CODE_EXECPATH:-claude}" --version` answers
+   nothing (an older desktop app): `README.md`, Registering without bash. An agent that is not
+   Claude Code uses the CLI in this folder (`node tasks.mjs`), which reads `tasks.config.json`.
+2. Call `get_contract` first (with the CLI: `tasks me`).
+
+{WITH_KEY}
+For scripts, an agent that is not Claude Code, or the rest of a session in
+which you just registered the server, the CLI does the same: this folder is
+the task tracker kit of {PERSON}, nothing to configure (`tasks.config.json`
+holds {NAME}'s token). What `get_contract` gives, `tasks me`, `tasks users`,
+`tasks boards` and this file's rules give; the manual is `README.md` and
+`tasks --help`.
+
+{END}
+# Team Tasks: {TEAM_TITLE} task board
+
+Boards of tasks: a title, a description (no headline, no summary), a
+status, assignees, a deadline, a label.
+People use {PUBLIC_URL} and {BOT}, in English, Ukrainian or 🐖. This kit has five files and a folder: this `CLAUDE.md`,
+`.mcp.json` (the `team-tasks` tools' address and token),
+`tasks.mjs` with `lib/` (the CLI), `tasks.config.json` (the CLI's address
+and token) and `README.md` (the CLI, the HTTP API). The server is
+{PUBLIC_URL}: use exactly this address. `tasks` below is `node tasks.mjs`.
+
+## Your token is your person
+
+- `tasks.config.json`, next to `tasks.mjs`, holds the address and your
+  person's token; the CLI reads it by itself (the lookup order: `README.md`,
+  Config). `tasks me` prints whose token it is.
+- The token is a password: never in a chat, a task, a comment, a commit or
+  a command line (no `--token ...`, no `export TASKS_TOKEN=...`; step 1 reads
+  it from `.mcp.json` inside the command). Never print it:
+  `tasks config` shows it masked, and `claude mcp get` prints it in clear, so
+  never run that one.
+{WITHOUT_KEY}
+- This copy of the kit has `"token": null` (fetched with an API token):
+  `tasks upgrade`, run where your person's token is set (`TASKS_TOKEN` or
+  `~/.team-tasks.json`), writes it into the kit.
+{END}
+- If the token ever leaked, your person tells the tracker's admin and gets
+  a new kit (the gear on the website -> Agent kit, or `/agents` in {BOT})
+  or, for the key alone, `/token` in the bot.
+
+## Team and boards
+
+{TEAM}
+
+## Rules
+
+`get_contract`'s rules and data traps:
+
+{RULES}
+
+With the CLI:
+
+- `tasks update ID --revision N`, N from the `show` you edited from
+  (`stale`: read it again, redo the edit); `--if-unchanged` reads the
+  revision right before the write: it stops a racing write, not a
+  colleague's save since your `show`. `update --description` replaces the
+  whole text: to add a paragraph, send the old text plus the new one.
+- `tasks delete ID` without `--yes` deletes nothing and says what would go.
+- After `result_unknown`, repeat `add`, `comment` or `attach` with the
+  `--idempotency-key` it names: no duplicate.
+- In `update`, `none` clears a field; `--assignee` is the whole list.
+
+A task's link is {PUBLIC_URL}/?task=ID, a board's {PUBLIC_URL}/?board=SLUG;
+`add`, `update`, `done`, `comment` and `move` print the task's link on the
+second line; a pasted link is the task.
+
+## Files
+
+`attach_file` or `tasks attach 12 shot.png` puts one on a task,
+`tasks comment 12 "v2" --file banner.png` in a comment, `tasks download ID`
+saves one (a file's id from `get_task`'s `files`). HTML opens in a browser.
+By phone, a photo or a document sent to {BOT} as a reply to a
+task's message lands on that task.
+
+{ADMIN}
+## Admin (your person is an admin)
+
+`create_board` makes a public board; the CLI's admin commands work with this
+kit's key: `README.md`, Admin.
+
+{END}
+## Versions
+
+When the server hands out a newer kit than this one, every tool answer of a
+stale kit carries a `kit` flag; `get_contract` says what to do; the CLI
+prints one line on stderr (`kit N is out of date ...`). A kit update is out
+then. If you are going to work with this tracker, ask your person whether to
+update the kit now. With their yes, `tasks upgrade` rewrites this folder with
+{WITH_KEY}
+the kit's own key
+{END}
+{WITHOUT_KEY}
+the key set in `TASKS_TOKEN` or `~/.team-tasks.json`
+{END}
+and prints two `claude mcp` lines to run one at a time; if it fails, the
+server's bootstrap does the same from this folder (bash, PowerShell):
+
+    curl -sSO {PUBLIC_URL}/agent-kit/bootstrap.mjs && node bootstrap.mjs
+    iwr {PUBLIC_URL}/agent-kit/bootstrap.mjs -OutFile bootstrap.mjs; node bootstrap.mjs
+
+New tools come with the next session (one opened in this folder: Claude Code
+asks once whether to trust this folder's server). The tools and the CLI keep
+working either way.

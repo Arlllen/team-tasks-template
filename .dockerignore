@@ -1,0 +1,20 @@
+# Build context for the Dockerfile: only requirements.txt, app/, scripts/,
+# cli/, agent-kit/ and docs/TEAM.md are copied; everything below stays out of
+# the context.
+.git
+.github
+.venv
+.worktrees
+data
+_work
+docs/*
+!docs/TEAM.md
+tests
+cli/test
+.env
+.env.*
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+node_modules

@@ -1,0 +1,303 @@
+/* App copy of _work/design/kit/tokens.css (kit frozen at commit 589a594 for TT-07,
+   accepted Arm A). The design folder keeps its copy; this file is the app's.
+   App additions (TT-02) are marked "TT-02" below: the Done-celebration
+   motion timings and the Done pulse. TT-23 adds the calm accent (no gradient
+   fills on controls) and the date picker's day size. TT-31 moved the type
+   ramp, the spacing steps and the layout geometry to rem. TT-47 (owner's
+   veto: "the bigger text was done by scaling the whole application"): the
+   root is a fixed 16 px at every text step (app.css), so 1rem is always
+   16 px and every rem token below is a fixed length (its px in its comment);
+   the gear's text size (Normal / Large / Larger) moves --text-scale (1 /
+   1.125 / 1.25, app.css), which ONLY the type tokens (--fs-*) read. Rows,
+   gutters, the drawer, icons and the status block keep their pixels; a box
+   whose text outgrows it grows by the text's line (app.css), not by the
+   scale. Hairlines, rings, radii, shadows and the kit's device width are px. */
+
+/* ============================================================
+   Team Tasks - design tokens, round 2: the Questera world
+   (kit, frozen for TT-07 after the round-2 rebuild, 2026-09-23)
+   ------------------------------------------------------------
+   Dark, warm, confident. The base world is dark (Arm A "dark board").
+   A light-sheet subset (--sheet-*) exists for Arm B ("dark bar, light
+   sheet"): the frozen top bar stays dark, the working sheet is light.
+
+   Rule for every mockup: colours, spacing, radii, borders, shadows,
+   durations and the type ramp come from here as var(--*). Raw px in a
+   mockup only for structural geometry, each with an inline comment.
+   This file and the two logo assets in kit/assets/ are the ONLY places
+   where raw colour values may appear.
+   ============================================================ */
+
+:root {
+  /* ---------- dark neutral scale (the canvas world) ---------- */
+  --bar: #0B0D10;              /* the top bar, darker than the canvas */
+  --canvas: #121417;           /* page background behind the table */
+  --surface: #1B1E23;          /* rows, drawer, inputs */
+  --surface-2: #23272E;        /* header row, hovered row, chip base */
+  --surface-3: #2E333B;        /* selected row, pills, pressed */
+  --hairline: #2A2F37;         /* row rules, dividers (a shade lighter than the surface) */
+  --hairline-strong: #3D434D;  /* table edge, input borders, the bar's bottom rule */
+  --text: #F2F4F7;             /* primary text on dark */
+  --text-2: #B7BDC7;           /* secondary text on dark (9.5:1 on surface) */
+  --text-3: #858C97;           /* muted text on dark: placeholders, captions, Done rows (4.9:1 on surface) */
+  --text-inverse: #121417;     /* dark text on light fills */
+  --scrim: rgba(0, 0, 0, 0.55);  /* dim under the dialog */
+
+  /* ---------- light sheet subset (Arm B's working area) ---------- */
+  --sheet-canvas: #F3F1EE;     /* warm light grey page */
+  --sheet-surface: #FFFFFF;    /* white rows, drawer, inputs */
+  --sheet-surface-2: #F6F4F1;  /* hovered row, chip base */
+  --sheet-surface-3: #ECE8E2;  /* selected row, pills */
+  --sheet-hairline: #E6E1DA;   /* row rules */
+  --sheet-hairline-strong: #CFC8BF; /* table edge, input borders */
+  --sheet-text: #1B1F24;
+  --sheet-text-2: #4A5560;     /* 7.6:1 on white */
+  --sheet-text-3: #5F6874;     /* 5.6:1 on white, 4.5:1 on the selected tint */
+  --sheet-scrim: rgba(27, 31, 36, 0.35);
+
+  /* ---------- the brand (Questera orange gradient) ----------
+     The kit put the gradient on the logo, the active pill, the primary buttons
+     and the active language underline. Since TT-23 (owner) the gradient lives
+     on the logo mark only (inside the assets); controls use the accent tokens
+     below. Never a canvas wash, never a state. */
+  --brand-from: #FF3D00;
+  --brand-to: #FF7A00;
+  --brand-gradient: linear-gradient(90deg, #FF3D00 0%, #FF7A00 100%);
+  --brand: #FF5A00;            /* solid mid-point when a gradient cannot be used */
+  --brand-soft: rgba(255, 90, 0, 0.14);  /* a tint under a hovered pill / link */
+  --text-on-brand: #121417;    /* dark text on the gradient (5.8:1 at the mid-point; white would be 3.1:1) */
+  --link: #FF7A00;             /* link text on dark (6.5:1 on surface) */
+  --sheet-link: #C63A00;       /* link text on the light sheet (5.3:1 on white) */
+
+  /* ---------- TT-23: the calm accent (owner's first list, 2026-09-23) ----------
+     Gradient FILLS left every control: the gradient lives on the logo mark only.
+     The active board pill and the primary button wear the accent in one of two
+     treatments, switched by data-accent on <html>:
+       outline (default): a dark surface, a 1 px orange outline, orange text;
+       solid: a muted, low-saturation orange fill with dark text.
+     The active tab and the active language keep a thin SOLID orange line. */
+  --accent-line: var(--link);          /* outline, text and underline of the active control (6.5:1 on surface) */
+  --accent-surface: var(--surface);    /* the dark surface inside the outline */
+  --accent-hover: var(--brand-soft);   /* a tint under a hovered outline control */
+  --accent-solid-fill: #BF8B69;        /* muted orange, hsl(24 40% 58%) */
+  --accent-solid-hover: #C99A7A;       /* the same, a step lighter for hover */
+  --accent-solid-ink: #121417;         /* dark text on the muted fill (6.3:1) */
+
+  /* ---------- four status colours: solid fills + text on the fill ----------
+     Solid full-cell blocks (Arm A) and saturated chips (Arm B). These tokens
+     live ONLY on the status cell / chip and the dropdown options.
+     TT-37 (owner, 2026-09-24): Asana's dark-theme palette
+     (_work/design/reference/asana-ui.md) for Working, Stuck and Done: pastel
+     fills, one near-black ink, and a hover one Asana step darker (the status
+     menu's options). Ink on the fill: Working 10.0:1, Stuck 8.6:1, Done
+     11.9:1; on the hover fill 7.6:1 or more (the old values: the TT-37 dev report).
+     TT-40 (owner's veto, 2026-09-24): the pastel grey Not started read as "a
+     grey pillar" down the table, so Not started is back on its TT-02 dark
+     fill and light ink (6.1:1), with a hover a step LIGHTER (5.1:1). */
+  --status-not-started-fill: #343A44;  /* TT-02 (owner review): muted so titles read first; kit had #5F6672 */
+  --status-not-started-hover: #3E4550; /* TT-40: the fill a step lighter for the status menu's hover (ink 5.1:1) */
+  --status-not-started-ink: #B7BDC7;   /* TT-02: = --text-2, 6:1 on the fill; kit had #FFFFFF */
+  --status-working-fill: #FF9F4B;      /* Asana orange */
+  --status-working-hover: #FD8D29;
+  --status-working-ink: #050505;
+  --status-stuck-fill: #FF8576;        /* Asana red */
+  --status-stuck-hover: #FF7263;
+  --status-stuck-ink: #050505;
+  --status-done-fill: #82D990;         /* Asana green */
+  --status-done-hover: #6FCA7F;
+  --status-done-ink: #050505;
+  --status-repeating-fill: #B8ACFF;    /* TT-75: Asana indigo, the fifth built-in (ink 10.1:1) */
+  --status-repeating-hover: #AD9EFF;   /* ink 8.8:1 */
+  --status-repeating-ink: #050505;
+
+  /* ---------- TT-38b: Asana's 16 hues for the statuses the team adds ----------
+     _work/design/reference/asana-ui.md, the "primary" column in its picker's order: the
+     fill, the hover one Asana step darker (the status menu's options), the one near-black
+     ink. A status of the team's own wears one (`data-color` on its cell or block sets the
+     custom rule's three below, app.css); the four built-ins keep their own tokens above,
+     untouched. Ink on the fill 8.6:1 or more, on the hover 7.6:1 or more (red's, the lowest)
+     (tests/js/palette.test.mjs computes all 32). */
+  --palette-none-fill: #D9D9D9;          --palette-none-hover: #C6C6C6;          --palette-none-ink: #050505;
+  --palette-red-fill: #FF8576;           --palette-red-hover: #FF7263;           --palette-red-ink: #050505;
+  --palette-orange-fill: #FF9F4B;        --palette-orange-hover: #FD8D29;        --palette-orange-ink: #050505;
+  --palette-yellow-orange-fill: #F7BD51; --palette-yellow-orange-hover: #ECAC22; --palette-yellow-orange-ink: #050505;
+  --palette-yellow-fill: #FFD721;        --palette-yellow-hover: #E9C300;        --palette-yellow-ink: #050505;
+  --palette-yellow-green-fill: #C3E684;  --palette-yellow-green-hover: #AED268;  --palette-yellow-green-ink: #050505;
+  --palette-green-fill: #82D990;         --palette-green-hover: #6FCA7F;         --palette-green-ink: #050505;
+  --palette-blue-green-fill: #6AD8BC;    --palette-blue-green-hover: #53C9AB;    --palette-blue-green-ink: #050505;
+  --palette-aqua-fill: #93F0D9;          --palette-aqua-hover: #83EBD1;          --palette-aqua-ink: #050505;
+  --palette-blue-fill: #8DB8FF;          --palette-blue-hover: #7EABF7;          --palette-blue-ink: #050505;
+  --palette-indigo-fill: #B8ACFF;        --palette-indigo-hover: #AD9EFF;        --palette-indigo-ink: #050505;
+  --palette-purple-fill: #E39EF2;        --palette-purple-hover: #D98EEA;        --palette-purple-ink: #050505;
+  --palette-magenta-fill: #FFBEFF;       --palette-magenta-hover: #FFA2FC;       --palette-magenta-ink: #050505;
+  --palette-hot-pink-fill: #FC96BF;      --palette-hot-pink-hover: #FD80B1;      --palette-hot-pink-ink: #050505;
+  --palette-pink-fill: #FFC6BD;          --palette-pink-hover: #FFB0A5;          --palette-pink-ink: #050505;
+  --palette-cool-gray-fill: #AAAAAA;     --palette-cool-gray-hover: #A0A0A0;     --palette-cool-gray-ink: #050505;
+  /* the custom rule's three (app.css `[data-status="custom"]`), set per hue by `[data-color]`;
+     a status whose colour the page does not know yet wears cool grey */
+  --status-custom-fill: var(--palette-cool-gray-fill);
+  --status-custom-hover: var(--palette-cool-gray-hover);
+  --status-custom-ink: var(--palette-cool-gray-ink);
+
+  /* ---------- the overdue signal (deadline cell only) ---------- */
+  --overdue: #FF7B7B;          /* on dark rows (7.2:1 on surface) */
+  --sheet-overdue: #B3123E;    /* on white rows (7.6:1) */
+
+  /* ---------- the destructive signal (the Delete button of the confirmation dialog only) ---------- */
+  --destructive: #D0353A;      /* filled button, white text (4.7:1) */
+  --destructive-ink: #FFFFFF;
+
+  /* ---------- avatar discs: six backgrounds, deterministic per person ----------
+     each teammate gets one of the six (the app maps by user id). */
+  --disc-1: #FF6A1F;  --disc-1-ink: #121417;   /* brand orange */
+  --disc-2: #E03E2D;  --disc-2-ink: #FFFFFF;   /* brand red */
+  --disc-3: #F5B301;  --disc-3-ink: #121417;   /* amber */
+  --disc-4: #8C4A2F;  --disc-4-ink: #FFFFFF;   /* rust */
+  --disc-5: #6B7280;  --disc-5-ink: #FFFFFF;   /* stone */
+  --disc-6: #4B5563;  --disc-6-ink: #FFFFFF;   /* slate */
+  --disc-ring: rgba(255, 255, 255, 0.12);      /* a hairline ring so dark discs read on dark rows */
+
+  /* ---------- flags in the language switcher (real flag colours; RU is a neutral placeholder) ---------- */
+  --flag-gb-field: #012169;    /* United Kingdom: the field */
+  --flag-gb-cross: #C8102E;    /* United Kingdom: the crosses */
+  --flag-gb-fimbriation: #FFFFFF;  /* United Kingdom: the light borders */
+  --flag-ua-top: #0057B7;      /* Ukraine: upper band */
+  --flag-ua-bottom: #FFD700;   /* Ukraine: lower band */
+
+  /* ---------- focus ---------- */
+  --focus: #F2F4F7;            /* TT-25: the focus ring is near-white (= --text): 15:1 on surface, and never the same colour as the orange selection outline; the kit had brand-to (#FF7A00), invisible on the Working fill. TT-37: on the pastel status fills a light ring is 1.6-2.2:1, so the Working, Stuck and Done cells of the table wear their ink ring (app.css); TT-40: the dark Not started cell keeps this light ring (10.4:1 on its fill) */
+  --focus-w: 2px;
+  --focus-offset: 1px;
+
+  /* ---------- type ramp (system stack, Cyrillic-safe) ---------- */
+  --font: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace; /* TT-31: the API token box */
+  --text-scale: 1;  /* TT-47: the gear's text size, 1 / 1.125 / 1.25 (app.css :root[data-text]); read by the --fs-* tokens only */
+  --fs-caption: calc(0.6875rem * var(--text-scale));  /* 11 px at Normal (x the text scale); activity trail, disc initials, tiny captions */
+  --fs-meta: calc(0.75rem * var(--text-scale));  /* 12 px at Normal (x the text scale); column headers, chip and cell text, times, headline */
+  --fs-ui: calc(0.8125rem * var(--text-scale));  /* 13 px at Normal (x the text scale); controls, buttons, comment author */
+  --fs-body: calc(0.875rem * var(--text-scale));  /* 14 px at Normal (x the text scale); cell values, description, comments */
+  --fs-title: calc(0.9375rem * var(--text-scale));  /* 15 px at Normal (x the text scale); task title, the app's name in the bar */
+  --fs-h2: calc(1.125rem * var(--text-scale));  /* 18 px at Normal (x the text scale); drawer title, login card heading */
+  --fs-h1: calc(1.375rem * var(--text-scale));  /* 22 px at Normal (x the text scale); reserved, unused in v1 */
+  --lh-tight: 1.25;
+  --lh-ui: 1.3;
+  --lh-body: 1.5;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --num: tabular-nums;
+
+  /* ---------- spacing steps ---------- */
+  --sp-1: 0.25rem;  /* 4 px */
+  --sp-2: 0.5rem;  /* 8 px */
+  --sp-3: 0.75rem;  /* 12 px */
+  --sp-4: 1rem;  /* 16 px */
+  --sp-5: 1.25rem;  /* 20 px */
+  --sp-6: 1.5rem;  /* 24 px */
+  --sp-8: 2rem;  /* 32 px */
+  --sp-10: 2.5rem;  /* 40 px */
+  --sp-12: 3rem;  /* 48 px */
+  --sp-16: 4rem;  /* 64 px */
+
+  /* ---------- radii ---------- */
+  --r-1: 4px;                  /* inputs, buttons, flags */
+  --r-2: 8px;                  /* chips, popovers, cards, dialog */
+  --r-3: 12px;                 /* device frame */
+  --r-pill: 999px;             /* pills, avatar discs */
+
+  /* ---------- borders and rings ---------- */
+  --bw: 1px;
+
+  /* ---------- shadows (only floating things; rows and cards never) ---------- */
+  --shadow-none: none;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.45);          /* open dropdown, dialog */
+  --shadow-drawer: -12px 0 32px rgba(0, 0, 0, 0.35);     /* drawer edge over the table */
+  --sheet-shadow-pop: 0 8px 24px rgba(27, 31, 36, 0.16);
+  --sheet-shadow-drawer: -12px 0 32px rgba(27, 31, 36, 0.12);
+
+  /* ---------- layout geometry ---------- */
+  --topbar-h: 3.25rem;  /* 52 px */
+  --topbar-h-compact: 2.75rem;  /* 44 px; phone */
+  --logo-mark: 1.75rem;  /* 28 px; the Q mark in the bar */
+  --logo-mark-compact: 1.5rem;  /* 24 px; phone */
+  --logo-word-h: 1.5rem;  /* 24 px; the wordmark height in the bar */
+  --flag-w: 1.375rem;  /* 22 px */
+  --flag-h: 0.875rem;  /* 14 px */
+  --gutter: 1.5rem;  /* 24 px; TT-40: 40 px from 1440, 64 px from 1680 (the media queries at the end, in rem) */
+  --gutter-compact: 1rem;  /* 16 px */
+  --page-max: 1400px;  /* TT-40 (owner: "the content needs less width than the page gives it"): the board's content column is at most this wide, centred; a viewport measure, so px, not rem */
+  --page-x: max(var(--gutter), calc((100% - var(--page-max)) / 2)); /* TT-40: the side padding that centres that column (the % is the frame's width where it is used); never less than the gutter */
+  --row-h: 2.5rem;  /* 40 px; comfortable row, the v1 density (a cell's height is a floor: a taller line of text makes the row taller) */
+  --row-h-compact: 2rem;  /* 32 px; reserved compact density, not used in v1 */
+  --cell-x: 0.75rem;  /* 12 px */
+  --control-h: 1.875rem;  /* 30 px; filter bar inputs and buttons */
+  --chip-h: 1.5rem;  /* 24 px; status chip (Arm B) */
+  --avatar: 1.5rem;  /* 24 px; initials disc */
+  --drawer-w: 30rem;  /* 480 px */
+  --cal-day: 2.125rem;  /* 34 px; TT-23: a day cell of the date picker (7 x 34 px grid) */
+  --tree-slot: 1.5rem;  /* 24 px; TT-17: the subtasks toggle's slot before every title (the chevron's hit width; Monday's is 22) */
+  --tree-indent: 2rem;  /* 32 px; TT-17: how far a nested row's title sits right of its parent's (Monday's nested block) */
+  --status-block-w: 7.5rem;  /* 120 px; TT-28 (UX round 1, F11; Monday's equal blocks): one status shape outside the table cell, the column's width */
+  --status-block-h: 1.75rem;  /* 28 px; TT-28: its height, in the menu, the drawer, the phone block and the pieces list */
+  --tag-h: 1.25rem;  /* 20 px; TT-28 (F18; Asana's small pill): the label pill in a phone block */
+  --phone-w: 390px;
+  --card-w: 25rem;  /* 400 px */
+
+  /* ---------- motion (mockups are static; the app will use these) ---------- */
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---------- TT-02: the Done celebration (owner's contract addition) ----------
+     One place to tune the motion; the app's JS reads --motion-hold, --motion-fold
+     and --toast-life from here. prefers-reduced-motion collapses the motion
+     timings to 0ms below, which the JS reads as "switch instantly". */
+  --motion-fast: 300ms;        /* the check mark draws itself in */
+  --motion-slow: 400ms;        /* the soft Done pulse expands once behind the row */
+  --motion-hold: 1500ms;       /* pause before a Done row folds away (Open / My tasks); TT-26B: >= --motion-fly, the row is the flight's launch pad and keeps its place and its Done fill until the Q has left */
+  --motion-fold: 250ms;        /* the row folds: height and opacity to 0 (and back on Undo) */
+  --toast-life: 5000ms;        /* how long a toast stays */
+  --toast-life-done: 12000ms;  /* TT-69 (UX round 3, F1): the Done toast (with Undo) comes with the pick and stays 12 s, counted from the pick (TT-33 had 8 s after the flight) */
+  --toast-linger: 2000ms;      /* TT-69 (F1): a toast held by the pointer or the focus leaves this long after both have left, never before its own life ends */
+  --motion-fly: 1500ms;        /* TT-25: the Q mark's flight across the viewport on an own Done (owner: loud); TT-26B: Asana's 1.5 s crossing */
+  --motion-spark: 900ms;       /* TT-26B: how long one spark the Q sheds lives (the overlay leaves after the last one) */
+  --ease-fly: cubic-bezier(0.36, 0.6, 0.6, 0.26); /* TT-26B: Asana's crossing: in fast, a hang mid-screen, out fast */
+  --motion-still: 1200ms;      /* TT-25: the reduced-motion version: a big check that fades */
+  --motion-saved: 600ms;       /* TT-28 (F9): the "saved" flash on a changed cell, field or posted comment: --brand-soft fading out */
+  /* TT-37: the pulse stays on the Done fill. Measured at its peak (40 ms) on the dark row: the pastel
+     green lifts the bare row next to the cell to 1.45:1, the old green managed 1.16:1, so no separate
+     glow colour is kept (the reduced-motion check in the same fill: 10.8:1 on the canvas, was 3.7:1). */
+  --done-pulse: radial-gradient(closest-side, var(--status-done-fill) 0%, transparent 100%);
+  --done-pulse-from: 0.35;     /* the pulse's starting opacity */
+
+  /* ---------- stacking ---------- */
+  --z-topbar: 10;
+  --z-pop: 20;
+  --z-drawer: 30;
+
+  /* ---------- TT-33: touch targets ---------- */
+  --hit-min: 2.75rem;  /* 44 px at the Normal text size (F4 / F12): the least a phone tap target is tall; the visual may stay smaller, a pseudo-element carries the rest */
+
+  /* ---------- TT-20b: files (no colour of their own: the accent line, the hairlines) ---------- */
+  --thumb: 4rem;  /* 64 px; a picture's thumbnail in the Files row, under a comment and in the comment box's tray */
+  --drop-outline: var(--focus-w) dashed var(--accent-line);  /* the open task while files are dragged over it */
+}
+
+/* TT-40: the side gutter grows with the window. Not below 1440: at 1280 the drawer's reflow
+   (app.css, padding-right = drawer + gutter) leaves the title column 231 px beside the drawer,
+   and every extra gutter pixel comes out of it (40 px there would leave 199). */
+@media (min-width: 1440px) { :root { --gutter: 2.5rem; } }
+@media (min-width: 1680px) { :root { --gutter: 4rem; } }
+
+/* Reduced-motion floor: durations collapse, nothing else changes. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --motion-fast: 0ms;        /* TT-02: the Done celebration switches instantly */
+    --motion-slow: 0ms;
+    --motion-hold: 0ms;
+    --motion-fold: 0ms;
+  }
+}
