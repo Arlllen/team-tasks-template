@@ -144,7 +144,8 @@ HINTS: dict[str, str] = {
     "or tell your person who was refused",
     "bad_status": "the statuses are in get_contract (statuses)",
     "bad_deadline": "send a date YYYY-MM-DD (or DD.MM.YYYY), or null to clear it",
-    "bad_parent": "parent_id must be a top-level task: a subtask cannot have subtasks",
+    "bad_parent": "parent_id must be a top-level task of the same board: a subtask cannot "
+    "have subtasks, and a task with subtasks cannot become one",
     # TT-88: the message says where the people and the date come from
     "assignee_required": "send assignees (@usernames) in this same create_task, from what "
     "your person said or the task's context",
@@ -863,7 +864,7 @@ def _file(env: ToolEnv, item: Mapping[str, Any]) -> dict[str, Any]:
 _NOT_HISTORY = frozenset({"comment_added", "mentioned"})
 # The fields an `updated` event carries `{from, to}` for (app/tasks.py `_write_changes`); a
 # description is "rewritten" (its text is the task's).
-_FIELD_CHANGES = ("title", "deadline", "label", "blocked_by")
+_FIELD_CHANGES = ("title", "deadline", "label", "parent_id", "blocked_by")
 _ELLIPSIS = "…"
 _KEEP = 12  # the first cut of a text keeps at least this many characters
 # `_fit_entry`'s last pass, the least informative first: a value that still does not fit is
@@ -1250,7 +1251,7 @@ _CREATE_KEYS = (
 )
 # What a dry-run create's preview leaves out: the rolled-back row's id, stamps and revision.
 _NOT_PREVIEWED = ("id", "created_at", "updated_at", "closed_at", "revision")
-_UPDATE_KEYS = ("title", "description", "status", "deadline", "label", "blocked_by")
+_UPDATE_KEYS = ("title", "description", "status", "deadline", "label", "parent_id", "blocked_by")
 
 
 def _create_task(env: ToolEnv, conn: sqlite3.Connection, args: Args) -> dict[str, Any]:
@@ -1297,7 +1298,7 @@ def _create_task(env: ToolEnv, conn: sqlite3.Connection, args: Args) -> dict[str
     return out
 
 
-_COMPARED = ("title", "description", "status", "deadline", "label", "blocked_by")
+_COMPARED = ("title", "description", "status", "deadline", "label", "parent_id", "blocked_by")
 
 
 def _changes(before: Mapping[str, Any], after: Mapping[str, Any]) -> dict[str, Any]:
@@ -1314,7 +1315,7 @@ def _changes(before: Mapping[str, Any], after: Mapping[str, Any]) -> dict[str, A
 
 _NOTHING_TO_CHANGE = (
     "nothing to change: send at least one of title, description, status, assignees, "
-    "deadline, label, blocked_by"
+    "deadline, label, parent_id, blocked_by"
 )
 
 
@@ -1324,6 +1325,8 @@ def _update_body(env: ToolEnv, conn: sqlite3.Connection, task_id: int, args: Arg
     body: dict[str, Any] = {key: args[key] for key in _UPDATE_KEYS if key in args}
     if "deadline" in body:
         body["deadline"] = _deadline(body["deadline"])
+    if body.get("parent_id") is not None:  # the new parent as a person pastes it; null: none
+        body["parent_id"] = task_ref(body["parent_id"], "parent_id")
     if "assignees" in args:
         current = task_assignee_ids(conn, task_id)
         body["assignee_ids"] = _people(conn, env.user, args["assignees"], also=current)
@@ -1766,6 +1769,11 @@ _UPDATE_PROPERTIES: dict[str, Any] = {
     "assignees": {**_PEOPLE, "description": "the whole new list; [] clears"},
     "deadline": _DATE,
     "label": {"type": ["string", "null"]},
+    "parent_id": {
+        "type": ["integer", "string", "null"],
+        "description": "moves the task on its board: a top-level task's id or link makes it "
+        "that task's subtask (not one with subtasks of its own); null makes it top-level",
+    },
     "blocked_by": _BLOCKED_BY,
 }
 # An item, checked by the handler (`_items`): tools/list says `object` alone, the text names
@@ -2009,9 +2017,9 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "update_task",
         "Change a task's fields. A status, deadline or people change tells its people, a "
-        "description whom it newly @mentions (notifies names them); a title, label or "
-        "blocked_by tells nobody. revision (from get_task or a row) is required: if the task "
-        "changed since, nothing is written (`stale` carries it).",
+        "description whom it newly @mentions (notifies names them); a title, label, "
+        "parent_id or blocked_by tells nobody. revision (from get_task or a row) is required: "
+        "if the task changed since, nothing is written (`stale` carries it).",
         {**_UPDATE_PROPERTIES, "dry_run": _DRY},
         _update_task,
         required=("task_id", "revision"),

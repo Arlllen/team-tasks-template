@@ -11,7 +11,10 @@ sent replaces the current one, `[]` or `null` clears it.
 Subtasks (TT-15, docs/API.md "Subtasks"): a task may have a top-level parent
 on its own board (`tasks.parent_id`, one level). A Task object carries
 `parent_id`, `subtasks_total` and `subtasks_done`; a subtask also carries
-`parent_title`. The parent is set at creation and never changes.
+`parent_title`. A PATCH's `parent_id` moves a task between the levels of its
+board (the team, 2026-12-22): a top-level task without subtasks becomes a subtask
+of a top-level task, a subtask goes to another parent, `null` makes it top-level
+(`check_new_parent`); it lands at the bottom of its new level.
 
 Manual order (TT-26, docs/API.md "Order"): a Task carries its `position`
 inside its level (the board's top-level tasks, or one parent's subtasks);
@@ -60,7 +63,7 @@ from app.errors import ApiError, bad_request, not_found
 from app.events import emit, queue_deliveries, task_assignee_ids
 from app.links import delete_family_links, repeat_links, sync_links
 from app.mentions import delete_family_mentions, emit_mentions, load_mentions
-from app.ordering import check_after, move_after, parse_after
+from app.ordering import POSITION_GAP, check_after, move_after, parse_after
 from app.statuses import (
     DEFAULT_STATUS,
     REPEATING_ON_SUBTASK,
@@ -90,7 +93,6 @@ log = logging.getLogger(__name__)
 TITLE_MAX = 200
 
 # The keys a create and a PATCH take (TT-42: any other key is 400 `unknown_field`).
-# A PATCH's `parent_id` is refused with its own message (docs/API.md, Subtasks).
 CREATE_FIELDS: tuple[str, ...] = (
     "board",
     "title",
@@ -109,6 +111,7 @@ PATCH_FIELDS: tuple[str, ...] = (
     "assignee_ids",
     "deadline",
     "label",
+    "parent_id",  # a move between the levels of the task's board
     "blocked_by",  # TT-77
     "after",
     "revision",
@@ -542,6 +545,48 @@ def subtask_board_id(conn: sqlite3.Connection, parent_id: int, slug: object, see
             f"a subtask lives on its parent's board: omit board or send {parent['slug']!r}",
         )
     return board_id
+
+
+def check_new_parent(
+    conn: sqlite3.Connection, task: sqlite3.Row, parent_id: int | None, seen: Seen
+) -> None:
+    """A PATCH's new `parent_id` for `task` (a `tasks` row), checked inside the write
+    transaction before anything is written; `None` (the task becomes top-level) always
+    passes. `bad_parent` when the parent is the task itself, does not exist (or is on a
+    board outside `seen`, TT-93), is a subtask (one level only) or lives on another board
+    (a task's board never changes), and when the task has subtasks of its own. The
+    update trigger of migration 8 holds the same three rules in the database."""
+    if parent_id is None:
+        return
+    task_id = int(task["id"])
+    if parent_id == task_id:
+        raise bad_request("bad_parent", f"task #{task_id} cannot be its own parent")
+    parent = conn.execute(
+        "SELECT t.board_id, t.parent_id, b.slug FROM tasks t "
+        "JOIN boards b ON b.id = t.board_id WHERE t.id = ?",
+        (parent_id,),
+    ).fetchone()
+    if parent is None or int(parent["board_id"]) not in seen:
+        raise bad_request("bad_parent", f"parent task #{parent_id} does not exist")
+    if parent["parent_id"] is not None:
+        raise bad_request(
+            "bad_parent", f"task #{parent_id} is a subtask; a subtask cannot have subtasks"
+        )
+    if int(parent["board_id"]) != int(task["board_id"]):
+        raise bad_request(
+            "bad_parent",
+            f"task #{parent_id} is on board {parent['slug']!r}: a subtask lives on its "
+            "parent's board, and a task's board never changes",
+        )
+    pieces = conn.execute("SELECT COUNT(*) FROM tasks WHERE parent_id = ?", (task_id,)).fetchone()[
+        0
+    ]
+    if pieces:
+        raise bad_request(
+            "bad_parent",
+            f"task #{task_id} has {pieces} subtask{'' if pieces == 1 else 's'}: subtasks "
+            "are one level deep, so move them out (or under the new parent) first",
+        )
 
 
 def parse_blocked_by(
@@ -1178,6 +1223,13 @@ def update_task(
     `updated_at` or the revision; it may come with any other field, and a bad
     `after` refuses the whole PATCH before anything is written.
 
+    `parent_id` moves the task to another level of its board (`check_new_parent`:
+    a subtask of that top-level task, or top-level for `null`), at the bottom of
+    it, or where an `after` of the same PATCH says (a task of the NEW level). It
+    is a content change: a new revision and an `updated` event naming `parent_id`
+    with `{from, to}`, told to nobody (as `blocked_by`). The same parent is no
+    change. A Repeating task cannot become a subtask (TT-86d).
+
     TT-42: a key the contract does not name is 400 `unknown_field`. A
     `revision` in the body (or `If-Match: "<n>"`) that is not the task's
     revision any more is 409 `stale` with the current task, and nothing is
@@ -1193,22 +1245,29 @@ def update_task(
         current = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
         if current is None or int(current["board_id"]) not in seen:
             raise not_found(f"task #{task_id}")
-        if "parent_id" in body:
-            # Not editable in v1 (docs/API.md, Subtasks): the whole PATCH is refused.
-            raise bad_request("bad_request", "parent_id cannot be changed")
         check_fields(body, PATCH_FIELDS, TASK_FIELD_HINTS)
         expected = expected_revision(body, if_match)
         moving = "after" in body
         after = parse_after(body["after"]) if moving else None
 
         wanted: dict[str, Any] = {}
+        # The level the task is in after this PATCH: its own, or the one `parent_id` names.
+        parent_id: int | None = current["parent_id"]
+        if "parent_id" in body:
+            parent_id = parse_parent_id(body["parent_id"])
+            if parent_id != current["parent_id"]:
+                check_new_parent(conn, current, parent_id, seen)
+            wanted["parent_id"] = parent_id
+        relevel = parent_id != current["parent_id"]
         if "title" in body:
             wanted["title"] = parse_title(body["title"])
         if "description" in body:
             wanted["description"] = parse_text("description", body["description"], strip=False)
         if "status" in body:
             wanted["status"] = parse_status(conn, body["status"])
-            check_piece_status(wanted["status"], current["parent_id"])
+        if "status" in body or relevel:
+            # TT-86d: the status the task ends with, in the level it ends in
+            check_piece_status(wanted.get("status", current["status"]), parent_id)
         added: list[int] = []
         removed: list[int] = []
         if "assignee_ids" in body:
@@ -1228,16 +1287,21 @@ def update_task(
                 conn, body["blocked_by"], task_id, seen, int(current["board_id"])
             )
             blockers = (before, after_ids) if before != after_ids else None
-        level = check_after(conn, current, after) if moving else None
+        # `after` names a task of the level the task ends in (its new parent's, when moved)
+        placed = {"id": task_id, "board_id": current["board_id"], "parent_id": parent_id}
+        level = check_after(conn, placed, after) if moving else None
         if expected is not None and int(current["revision"]) != expected:
             raise _stale(conn, task_id, expected, int(current["revision"]), seen)
 
-        if level is not None:
+        if level is not None and not relevel:
             move_after(conn, task_id, after, level)
         changed = {field: value for field, value in wanted.items() if current[field] != value}
         if changed or added or removed or blockers:
             event_ids = _write_changes(conn, actor, current, changed, added, removed, blockers)
             queue_deliveries(conn, event_ids)
+        if level is not None and relevel:
+            # the task is in its new level now (at its bottom): `after` places it there
+            move_after(conn, task_id, after, level)
         answer = task_json(conn, require_task(conn, task_id, seen))
     if dispatcher is not None:
         dispatcher.dispatch(event_ids)
@@ -1268,6 +1332,16 @@ def _write_changes(
             columns["closed_at"] = now
         elif was_closed and not is_closed:
             columns["closed_at"] = None
+    if "parent_id" in changed:
+        # The task leaves its level for another of its board: the bottom of the new one
+        # (as a new task lands, migration 10's insert trigger: `max + 10`).
+        columns["position"] = POSITION_GAP + int(
+            conn.execute(
+                "SELECT coalesce(max(position), 0) FROM tasks "
+                "WHERE board_id = ? AND parent_id IS ? AND id <> ?",
+                (current["board_id"], changed["parent_id"], task_id),
+            ).fetchone()[0]
+        )
 
     # Column names come from the fixed whitelist above, never from the body.
     assignments = ", ".join([*(f"{column} = ?" for column in columns), "revision = revision + 1"])

@@ -45,17 +45,13 @@ async function cmdAdd(ctx) {
   out(`created task #${task.id}${of}\n${taskLink(cfg, task.id)}\n${formatTask(task)}`);
 }
 
-const UPDATE_FLAGS = ['title', 'title-file', 'description', 'description-file', 'status', 'assignee', 'deadline', 'label', 'blocked-by'];
+const UPDATE_FLAGS = ['title', 'title-file', 'description', 'description-file', 'status', 'assignee', 'deadline', 'label', 'blocked-by', 'parent'];
 
 async function cmdUpdate(ctx) {
   const v = ctx.values;
   if (v.batch !== undefined) return updateBatch(ctx);
   if (ctx.args.length === 0) throw new UsageError(`update expects ID [ID...] or --batch FILE - usage: tasks update ID [ID...] ...`);
   const ids = ctx.args.map(parseId);
-  // The API refuses any parent_id in a PATCH with this message; say it before sending.
-  if (v.parent !== undefined) {
-    throw new UsageError('parent_id cannot be changed - a subtask keeps its parent, a top-level task stays top-level');
-  }
   if (!UPDATE_FLAGS.some((f) => v[f] !== undefined)) {
     throw new UsageError(`nothing to update - give at least one of ${UPDATE_FLAGS.map((f) => `--${f}`).join(', ')}`);
   }
@@ -81,6 +77,9 @@ async function cmdUpdate(ctx) {
   if (v.label !== undefined) body.label = v.label === 'none' ? null : v.label;
   // TT-77: the whole list of the tasks to finish first; "none" sends [] and clears it
   if (v['blocked-by'] !== undefined) body.blocked_by = parseBlockedBy(v['blocked-by']);
+  // --parent ID makes the task a subtask of that top-level task of its board; "none"
+  // sends null and makes it top-level (the server checks the move, bad_parent).
+  if (v.parent !== undefined) body.parent_id = v.parent.trim() === 'none' ? null : parseId(v.parent);
   const assignees = v.assignee === undefined ? undefined : parseAssignees(v.assignee);
   const cfg = ctx.config();
   // The list sent REPLACES the current one; "none" sends [] and clears it.
@@ -136,13 +135,13 @@ function report(ctx, cfg, results) {
 // TT-79b: `update --batch FILE`: a JSON list of {"id", "revision"?, fields}, the fields as
 // update_tasks names them (null clears; [] empties a list). The whole file is checked
 // before anything is sent, the names resolved once; then one PATCH per item, in order.
-const BATCH_KEYS = ['id', 'revision', 'title', 'description', 'status', 'assignees', 'deadline', 'label', 'blocked_by'];
-const BATCH_SHAPE = '{"id", "revision"?, and title, description, status, assignees, deadline, label or blocked_by}';
+const BATCH_KEYS = ['id', 'revision', 'title', 'description', 'status', 'assignees', 'deadline', 'label', 'parent_id', 'blocked_by'];
+const BATCH_SHAPE = '{"id", "revision"?, and title, description, status, assignees, deadline, label, parent_id or blocked_by}';
 
 async function updateBatch(ctx) {
   const v = ctx.values;
   if (ctx.args.length > 0) throw new UsageError('--batch FILE names the tasks itself: no ID beside it');
-  const beside = [...UPDATE_FLAGS, 'revision', 'if-unchanged', 'parent'].find((f) => v[f] !== undefined);
+  const beside = [...UPDATE_FLAGS, 'revision', 'if-unchanged'].find((f) => v[f] !== undefined);
   if (beside !== undefined) throw new UsageError(`--batch FILE carries the fields: no --${beside} beside it`);
   const items = readBatch(v.batch);
   const cfg = ctx.config();
@@ -193,6 +192,10 @@ function readBatch(file) {
     if ('deadline' in item) {
       if (item.deadline !== null && typeof item.deadline !== 'string') throw refuse('"deadline" must be a date or null');
       body.deadline = item.deadline === null ? null : inItem(where, () => parseDeadline(item.deadline));
+    }
+    if ('parent_id' in item) {
+      // null makes the task top-level; an ID a subtask of that task
+      body.parent_id = item.parent_id === null ? null : inItem(where, () => parseId(item.parent_id));
     }
     if ('blocked_by' in item) {
       if (!Array.isArray(item.blocked_by)) throw refuse('"blocked_by" must be a list of task IDs ([] clears it)');

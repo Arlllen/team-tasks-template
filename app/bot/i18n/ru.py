@@ -228,7 +228,7 @@ RU: Final[dict[str, str]] = {
     "wizard.assignees.selected": "Выбрано: {names}",
     "wizard.deadline.prompt": "Дедлайн?",
     "wizard.deadline.hint": (
-        "Нажми кнопку или напиши дату: 30.09.2026, 2026-09-30, 30.09 или день недели (пятница)."
+        "Нажми кнопку или напиши дату с годом: 30.09.2026, 2026-09-30 или день недели (пятница)."
     ),
     "wizard.card.title": "Новая задача, проверь:",
     "wizard.card.board": "Доска: {value}",
@@ -255,7 +255,7 @@ RU: Final[dict[str, str]] = {
         "Название слишком длинное (длина {length}, лимит {limit}). Отправь покороче."
     ),
     "wizard.bad_date": (
-        "Не понимаю дату. Напиши её как 30.09.2026, 2026-09-30, 30.09 или день недели "
+        "Не понимаю дату. Напиши её с годом: 30.09.2026 или 2026-09-30, или день недели "
         "(пятница), или нажми кнопку."
     ),
     "wizard.past": "Эта дата уже прошла: {when}. Оставить?",
@@ -297,7 +297,7 @@ RU: Final[dict[str, str]] = {
     "status.Not Started": "Не начато",
     "status.Working on it": "В работе",
     "status.Stuck": "Застряло",
-    "status.Done": "Выполнено",
+    "status.Done": "Закрыто",
     "status.Repeating": "Повторяется",
     "notification.assigned_to_you": "Тебя назначили исполнителем: {ref}{by}",
     # TT-71: the site's history sentences (app/static/i18n/ru.js `event.*`, TT-69's

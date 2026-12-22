@@ -28,12 +28,13 @@ export function todayIso(now = new Date()) {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-// "24.09" this year, "24.09.2027" otherwise; "" for no date.
-export function formatDate(iso, now = new Date()) {
+// "24.09.2026": a date always carries its year (the team, 2026-12-22: a list read or
+// exported later must say which year a task was due); "" for no date.
+export function formatDate(iso) {
   if (!iso || typeof iso !== 'string') return '';
   const [y, m, d] = iso.split('-');
   if (!y || !m || !d) return iso;
-  return Number(y) === now.getFullYear() ? `${d}.${m}` : `${d}.${m}.${y}`;
+  return `${d}.${m}.${y}`;
 }
 
 // "24.09.2026" always (the new-task row, where the year matters before saving).

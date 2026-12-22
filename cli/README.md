@@ -21,8 +21,7 @@ the tests with the kit README's.
   create, the JSON error), `args.mjs`, `config.mjs`, `dates.mjs`,
   `errors.mjs`, `format.mjs`.
 - Tests: `node --test cli/test/`. They start a mock of the API on a random
-  local port and run the real CLI against it; `TASKS_TODAY=YYYY-MM-DD` pins
-  the "today" that `--deadline DD.MM` counts from. `cli/test/index.js`
+  local port and run the real CLI against it. `cli/test/index.js`
   exists so that Node >= 21 takes the folder as the test target.
 - The CLI's history, as its old README told it: `docs/archive/cli-README-2026-09.md`.
 

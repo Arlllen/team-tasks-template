@@ -228,8 +228,8 @@ names the parent: created task #15 (subtask of #12 Landing).
   --assignee WHO[,WHO...]   the assignees, comma-separated; WHO is @username,
                             a user id, me, or the start of the name; a task
                             without them is refused (assignee_required)
-  --deadline DATE           DD.MM.YYYY (30.01.2030), YYYY-MM-DD (2030-01-30),
-                            or DD.MM (the next such day, this year or next);
+  --deadline DATE           DD.MM.YYYY (30.01.2030) or YYYY-MM-DD (2030-01-30),
+                            always with its year (30.01 is refused);
                             a task without one is refused (deadline_required)
   --blocked-by ID[,ID...]   the tasks to finish first (any board); show prints
                             them; nothing changes by itself when they are done
@@ -243,7 +243,7 @@ Examples: tasks add "Review draft" --board general --assignee @ann_example,@ivan
       'update ID [ID...] [--title T | --title-file PATH]',
       '[--description D|none | --description-file PATH]',
       '[--status S] [--assignee WHO[,WHO...]|none] [--deadline DATE|none] [--label L|none]',
-      '[--blocked-by ID[,ID...]|none] [--revision N | --if-unchanged]',
+      '[--blocked-by ID[,ID...]|none] [--parent ID|none] [--revision N | --if-unchanged]',
       'update --batch FILE',
     ],
     summary: 'change fields of a task (or several) and print it with its link',
@@ -256,8 +256,8 @@ Examples: tasks add "Review draft" --board general --assignee @ann_example,@ivan
     ],
     details: `"none" clears --description, --assignee, --deadline and --label.
 The output's second line is the task's link, URL/?task=ID.
-Subtasks are updated like any task; a task's parent never changes (--parent
-is refused).
+Subtasks are updated like any task; --parent moves a task between the levels
+of its board.
 Several IDs get the same change, one PATCH each, every one tried, one line each:
   ok #955 revision 3 URL/?task=955
   stale #956: task #956 changed since you read it (...)
@@ -268,7 +268,8 @@ one task's: with several IDs use --if-unchanged (each task's own).
   --batch FILE              a JSON list, one object per task: {"id",
                             "revision"?} and any of "title", "description",
                             "status", "assignees", "deadline", "label",
-                            "blocked_by" (null clears; [] empties a list);
+                            "parent_id", "blocked_by" (null clears; [] empties
+                            a list; "parent_id": null makes a task top-level);
                             the whole file is checked before anything is
                             sent; one line per task as above; "-" = stdin
   --title-file PATH         the title from a UTF-8 file, one line ("-" = stdin),
@@ -277,12 +278,17 @@ one task's: with several IDs use --if-unchanged (each task's own).
   --assignee WHO[,WHO...]   the FULL new list of assignees, comma-separated: it
                             replaces the current one; WHO is @username, a user
                             id, me, or the start of the name
-  --deadline DATE|none      DD.MM.YYYY (30.01.2030), YYYY-MM-DD (2030-01-30),
-                            or DD.MM (the next such day, this year or next)
+  --deadline DATE|none      DD.MM.YYYY (30.01.2030) or YYYY-MM-DD (2030-01-30),
+                            always with its year (30.01 is refused)
   --blocked-by ID[,ID...]|none
                             the FULL new list of the tasks to finish first (any
                             board, at most 10; none clears it); a loop or the
                             task itself is refused; nobody is notified
+  --parent ID|none          make the task a subtask of task ID (a top-level task
+                            of the same board; a task with subtasks of its own
+                            is refused), or with none a top-level task; it
+                            lands at the bottom of its new level; nobody is
+                            notified
   --revision N              the revision you read ("tasks show ID" prints it):
                             if someone changed the task since, nothing is
                             written and the error is "stale" (exit 1); read the
@@ -294,6 +300,8 @@ rewrites a description it read earlier should always pass --revision.
 Example: tasks update 12 --status "Working on it" --assignee @ann_example,ivan --deadline none
          tasks update 12 --description-file brief.md --revision 7
          tasks update 955 956 --status Stuck
+         tasks update 15 --parent 12
+         tasks update 15 --parent none
          tasks update --batch review.json`,
     run: cmdUpdate,
   },
@@ -813,7 +821,7 @@ function mainHelp() {
     'add, comment and attach are safe to retry: each run carries an idempotency key and retries once itself.',
     '"attach ID PATH..." sends files to a task (15 MB each; over 5 MB with --big), "comment ID --file PATH" with',
     'a comment; "show ID" lists them, "download ATTACHMENT_ID" saves one.',
-    'DATE: DD.MM.YYYY (30.01.2030), YYYY-MM-DD (2030-01-30), or DD.MM (the next such day).',
+    'DATE: DD.MM.YYYY (30.01.2030) or YYYY-MM-DD (2030-01-30), always with its year.',
     'Deadlines print as DD.MM.YYYY; --json keeps the API form YYYY-MM-DD.',
     'Done tasks are hidden: "list --done" shows only them, "list --all" shows everything.',
     '"add / update --blocked-by ID,ID" sets the tasks to finish first (the whole list; none clears it);',

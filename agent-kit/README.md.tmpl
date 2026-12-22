@@ -95,7 +95,7 @@ The `@names` and `12` are placeholders (`tasks users`, `tasks list`).
 | `list` - open top-level tasks in board order; `--board`, `--mine` (your own part: a parent where you hold an open piece is left out, the piece names it), `--involved` (and what you created), `--done` or `--all`, `--subtasks`; `--blocked` (waiting for an open task), `--overdue`, `--created-since` / `--updated-since` / `--closed-since DATE` | `tasks list --board general --mine` |
 | `show ID` - with files, subtasks, comments, history, `revision`, `blocked by` / `blocks` | `tasks show 12` |
 | `add TITLE --board SLUG` (or `--parent ID`) - `--description-file PATH`, `--assignee`, `--deadline`, `--label`, `--blocked-by ID[,ID...]` | `tasks add "Review draft" --board general --assignee @ann_example --deadline 30.09.2026` |
-| `update ID [ID...]` - those and `--title`; `none` clears; `--blocked-by ID[,ID...]` the whole list of tasks to finish first (a loop is refused); `--revision N`; several IDs: the same change; `--batch FILE`: a JSON list of `{id, revision?, fields}`; a line per task | `tasks update 12 --status Stuck --deadline none` |
+| `update ID [ID...]` - those and `--title`; `none` clears; `--blocked-by ID[,ID...]` the whole list of tasks to finish first (a loop is refused); `--parent ID|none` moves it under a top-level task of its board or to the top level; `--revision N`; several IDs: the same change; `--batch FILE`: a JSON list of `{id, revision?, fields}`; a line per task | `tasks update 12 --status Stuck --deadline none` |
 | `done ID` - status Done | `tasks done 12` |
 | `delete ID --yes` - for good, subtasks too; names its waiting tasks | `tasks delete 12 --yes --shown 3,5,1` |
 | `reorder --board SLUG ID ...` (or `--parent ID`) - these first; prints {PUBLIC_URL}/?board=SLUG | `tasks reorder --board general 12 7 15` |
@@ -117,7 +117,7 @@ The `@names` and `12` are placeholders (`tasks users`, `tasks list`).
 
 `--assignee @ann_example,@ivan_example` is the FULL new list, `--assignee none` nobody;
 `WHO` is `@username`, an id, `me` or a name's start (no match or several:
-exit 2). Dates: `DD.MM.YYYY`, `YYYY-MM-DD` or `DD.MM` (the next such day).
+exit 2). Dates: `DD.MM.YYYY` or `YYYY-MM-DD`, always with the year.
 
 ## Statuses
 
@@ -135,7 +135,7 @@ to a closing status of the team's never repeats, even from `Repeating`.
 
 ## Subtasks
 
-A task can have subtasks: one level, same board; deleting a parent deletes its subtasks. `tasks add "Review draft" --parent 12` creates one under task 12, `tasks show 12` lists them (on a subtask: its parent), `tasks list --subtasks` shows the open ones indented under their parents.
+A task can have subtasks: one level, same board; deleting a parent deletes its subtasks. `tasks add "Review draft" --parent 12` creates one under task 12, `tasks show 12` lists them (on a subtask: its parent), `tasks list --subtasks` shows the open ones indented under their parents. `tasks update 15 --parent 12` makes task 15 a subtask of 12 (not a task with subtasks of its own), `tasks update 15 --parent none` makes it top-level.
 
 ## The bot
 
@@ -217,6 +217,7 @@ Base `{PUBLIC_URL}`, JSON, `Authorization: Bearer <token>` (read it from
 description?, status?, label?, parent_id?}` and `POST
 /api/tasks/{id}/comments` `{body}`, each with an `Idempotency-Key` (the same
 on a retry). `PATCH /api/tasks/{id}` (`null` clears; `revision: N`: 409
-`stale` on a changed task). `DELETE /api/tasks/{id}` (204, with its
+`stale` on a changed task; `parent_id: N` makes it a subtask of that
+top-level task of its board, `parent_id: null` top-level). `DELETE /api/tasks/{id}` (204, with its
 subtasks). `PUT /api/boards/{slug}/order` `{ids}`. A task's link is
 `{PUBLIC_URL}/?task={id}`.

@@ -37,7 +37,6 @@ def parse_day_word(text: str, today: date) -> date | None:
 
 _ISO_RE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
 _FULL_RE = re.compile(r"([0-9]{1,2})\.([0-9]{1,2})\.([0-9]{4})")
-_SHORT_RE = re.compile(r"([0-9]{1,2})\.([0-9]{1,2})")
 
 
 # --- dates -------------------------------------------------------------------------
@@ -54,12 +53,13 @@ def parse_date_text(text: str, today: date) -> date | None:
     """A typed deadline, read the way the CLI reads `--deadline` (TT-13).
 
     `DD.MM.YYYY` and `YYYY-MM-DD` as written (a past day too: the caller asks
-    about it); `DD.MM` is the next such day counting from today (today
-    included), this year or next. Day and month may have one digit in the
-    dotted forms. TT-33: also a relative day or a weekday in words, in any of
-    the three languages (`parse_day_word`: "tomorrow", "on friday", and the
-    uk / ru words of RELATIVE_DAY_WORDS and WEEKDAY_WORDS). None for anything
-    else, impossible days (31.02) included.
+    about it). Day and month may have one digit in the dotted form. TT-33:
+    also a relative day or a weekday in words, in any of the three languages
+    (`parse_day_word`: "tomorrow", "on friday", and the uk / ru words of
+    RELATIVE_DAY_WORDS and WEEKDAY_WORDS): its year is today's own, not a
+    guess. None for anything else, impossible days (31.02) included, and for a
+    day without its year (`DD.MM`, the team, 2026-12-22: the year is never
+    guessed).
     """
     value = text.strip()
     if (day := parse_day_word(value, today)) is not None:
@@ -68,14 +68,6 @@ def parse_date_text(text: str, today: date) -> date | None:
         return _day(int(match[1]), int(match[2]), int(match[3]))
     if match := _FULL_RE.fullmatch(value):
         return _day(int(match[3]), int(match[2]), int(match[1]))
-    match = _SHORT_RE.fullmatch(value)
-    if match is None:
-        return None
-    day, month = int(match[1]), int(match[2])
-    for year in (today.year, today.year + 1):
-        candidate = _day(year, month, day)
-        if candidate is not None and candidate >= today:
-            return candidate
     return None
 
 

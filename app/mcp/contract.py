@@ -250,8 +250,9 @@ TRAPS: tuple[str, ...] = (
     # TT-77 (owner: "my part is my pieces")
     "mine / assignee list a person's own part: a parent where they hold an open piece is left "
     "out, the piece names it (parent_title).",
-    "Subtasks are one level deep, live on the parent's board, and a task's parent never "
-    "changes; Done on a parent leaves its open pieces open.",
+    "Subtasks are one level deep and live on the parent's board; update_task's parent_id "
+    "moves a task under another top-level task of its board or (null) to the top level; "
+    "Done on a parent leaves its open pieces open.",
     "Labels are free text: reuse a spelling the board already has.",
     "get_task cuts a description over 4000 characters (description_truncated): read it with "
     "full: true and comments_limit: 0 before a rewrite; over_budget then: add a comment instead.",

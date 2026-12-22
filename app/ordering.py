@@ -16,6 +16,7 @@ reorder any level (a board is the team's).
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Mapping
 from typing import Any
 
 from app.boards import Seen
@@ -201,8 +202,11 @@ def parse_after(value: object) -> int | None:
     return value
 
 
-def check_after(conn: sqlite3.Connection, task: sqlite3.Row, after: int | None) -> dict[int, int]:
-    """Validate a move of `task` (a `tasks` row); return its level (`level_positions`).
+def check_after(
+    conn: sqlite3.Connection, task: Mapping[str, Any] | sqlite3.Row, after: int | None
+) -> dict[int, int]:
+    """Validate a move of `task` (its `id`, `board_id` and `parent_id`: a `tasks` row, or
+    the level a PATCH's `parent_id` moves it to); return that level (`level_positions`).
 
     `after` must be another task of the same level: the same board and the
     same parent (both top-level, or subtasks of one parent). Call inside the

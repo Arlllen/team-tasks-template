@@ -252,7 +252,7 @@ EN: Final[dict[str, str]] = {
     "wizard.assignees.selected": "Selected: {names}",
     "wizard.deadline.prompt": "Deadline?",
     "wizard.deadline.hint": (
-        "Tap a button or type a date: DD.MM.YYYY, YYYY-MM-DD, DD.MM or a weekday (Friday)."
+        "Tap a button or type a date with its year: DD.MM.YYYY, YYYY-MM-DD or a weekday (Friday)."
     ),
     "wizard.card.title": "New task, check it:",
     "wizard.card.board": "Board: {value}",
@@ -277,8 +277,8 @@ EN: Final[dict[str, str]] = {
         "That name is {length} characters long; the limit is {limit}. Send a shorter one."
     ),
     "wizard.bad_date": (
-        "I could not read that date. Type it as DD.MM.YYYY (30.09.2026), YYYY-MM-DD "
-        "(2026-09-30), DD.MM (30.09) or a weekday (Friday), or tap a button."
+        "I could not read that date. Type it with its year as DD.MM.YYYY (30.09.2026) or "
+        "YYYY-MM-DD (2026-09-30), or a weekday (Friday), or tap a button."
     ),
     "wizard.past": "That date has passed: {when}. Keep it?",
     "wizard.no_board": "That board is gone. Pick another one.",
@@ -321,7 +321,7 @@ EN: Final[dict[str, str]] = {
     "status.Not Started": "Not Started",
     "status.Working on it": "Working on it",
     "status.Stuck": "Stuck",
-    "status.Done": "Done",
+    "status.Done": "Closed",
     "status.Repeating": "Repeating",
     # --- notifications (app/events.py) ---
     # TT-28 (F20): the assignment names who assigned ("does not say who assigned it").

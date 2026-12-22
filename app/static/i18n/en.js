@@ -14,14 +14,14 @@ export default {
   'board.asked': 'I asked', // TT-39: every task the person created, on every board
   'board.label': 'Board',
   'tab.open': 'Open',
-  'tab.done': 'Done',
+  'tab.done': 'Closed',
 
   'context.view': '{view} · {count}',
   'context.mine': '{view} · {count} {across}',
   'count.open.one': '{n} open',
   'count.open.other': '{n} open',
-  'count.done.one': '{n} done',
-  'count.done.other': '{n} done',
+  'count.done.one': '{n} closed',
+  'count.done.other': '{n} closed',
   'count.across.one': 'across {n} board',
   'count.across.other': 'across {n} boards',
   // TT-28 (UX round 1, the cheap half of the team view): the overdue count in every context line.
@@ -35,7 +35,7 @@ export default {
   'col.deadline': 'Deadline',
   'col.label': 'Label',
   'col.board': 'Board',
-  'col.closed': 'Done on',
+  'col.closed': 'Closed on',
 
   // TT-26: the header sort and the manual order (the grip's tooltip).
   'sort.by': 'Sort by {col}',
@@ -45,7 +45,7 @@ export default {
   // TT-36: My tasks' own order, named at the end of its context line; a header sort there is a lens, and its way back.
   'sort.urgency': 'Sorted: urgency',
   'sort.resetUrgency': 'Back to urgency',
-  'sort.resetDone': 'Back to latest done',
+  'sort.resetDone': 'Back to latest closed',
   'order.grip': 'Drag to move the task; Alt+Up / Alt+Down moves the focused row',
   'order.movedBelow': 'Moved below {title}',
   'order.movedTop': 'Moved to the top',
@@ -54,10 +54,10 @@ export default {
   // context row that stands in for a parent listed elsewhere.
   'tree.expand': 'Show subtasks',
   'tree.collapse': 'Hide subtasks',
-  'tree.progress': '{done} of {total} subtasks done',
+  'tree.progress': '{done} of {total} subtasks closed',
   'tree.in': 'in #{id} {parent}',
   'tree.parentOpen': 'still open',
-  'tree.parentDone': 'done',
+  'tree.parentDone': 'closed',
   'context.shown': 'showing {n}',
   // TT-33 (UX round 2, F5): with a person chosen the line counts that person's rows; a board's Done tab
   // names the Done pieces of open parents it lists.
@@ -70,7 +70,7 @@ export default {
   'status.Not Started': 'Not Started',
   'status.Working on it': 'Working on it',
   'status.Stuck': 'Stuck',
-  'status.Done': 'Done',
+  'status.Done': 'Closed',
   'status.Repeating': 'Repeating',
 
   'filter.statusAny': 'Status: Any',
@@ -120,16 +120,16 @@ export default {
   'date.late.one': '{n} day late',
   'date.late.other': '{n} days late',
   // TT-33 (UX round 2, F9): a Done task's deadline in the drawer says whether it was met.
-  'late.days.one': 'done {n} day late',
-  'late.days.other': 'done {n} days late',
-  'late.onTime': 'done on time',
+  'late.days.one': 'closed {n} day late',
+  'late.days.other': 'closed {n} days late',
+  'late.onTime': 'closed on time',
 
   'empty.open': 'Add a task in the row above: type a title and press Enter. The same row sets who does it, the deadline and a label.',
-  'empty.done': 'Tasks move here when their status is set to Done.',
+  'empty.done': 'Tasks move here when their status is set to Closed.',
   'empty.mineOpen': 'Tasks from every board where you are among the assignees gather here. A task you add in the row above starts with you as its assignee.',
-  'empty.mineDone': 'Tasks from every board where you are among the assignees move here when their status is set to Done.',
+  'empty.mineDone': 'Tasks from every board where you are among the assignees move here when their status is set to Closed.',
   'empty.askedOpen': 'Every task you created, on every board, gathers here: what you asked of others and of yourself.',
-  'empty.askedDone': 'Tasks you created move here when their status is set to Done.',
+  'empty.askedDone': 'Tasks you created move here when their status is set to Closed.',
   // TT-28 (UX round 1, F5): two honest empty states, each with its way back.
   'empty.search': 'No task here matches "{q}".',
   'empty.clearSearch': 'Clear search',
@@ -142,7 +142,7 @@ export default {
   'empty.showAll': 'Show all',
   // TT-33 (F5d): the person filter alone empties the list: the person's own sentence, the way back clears only it.
   'empty.personOpen': '{name} has no open tasks here.',
-  'empty.personDone': '{name} has no done tasks here.',
+  'empty.personDone': '{name} has no closed tasks here.',
   'empty.personMine': 'None of your tasks has {name} on it.',
   'empty.personAsked': '{name} did not ask for anything here.', // TT-69 (F9): never "{name}." at the end ("Anna Sh..")
   'empty.showEveryone': 'Show everyone',
@@ -256,6 +256,7 @@ export default {
   'field.description': 'the description',
   'field.deadline': 'the deadline',
   'field.label': 'the label',
+  'field.parent_id': 'the parent task', // a move to another parent or to the top level
   'field.blocked_by': 'the blocked-by list', // TT-77: the tasks to finish first (agents set it)
 
   'title.signIn': 'Sign in',
@@ -267,8 +268,8 @@ export default {
   'login.microsoft': 'Or sign in with your work Microsoft account.',
   'login.microsoftButton': 'Sign in with Microsoft',
 
-  'toast.done': 'Done: {title}',
-  'toast.doneIn': 'Done: {title} ({parent})',
+  'toast.done': 'Closed: {title}',
+  'toast.doneIn': 'Closed: {title} ({parent})',
   'toast.undo': 'Undo',
   'toast.created': 'Created #{id} {title}',
   // TT-33 (UX round 2, F2): Add on My tasks for a task My tasks will not list stays there and names the board.
@@ -410,7 +411,7 @@ export default {
   'rowmenu.comments': 'Comments', // TT-69: with " (N)" when the task has comments (rowmenu.js itemLabel)
   'rowmenu.copy': 'Copy link',
   'rowmenu.subtask': 'Create subtask',
-  'rowmenu.done': 'Mark done',
+  'rowmenu.done': 'Close',
   'rowmenu.reopen': 'Reopen',
   'rowmenu.delete': 'Delete',
   'toast.linkCopied': 'Link copied',
@@ -427,7 +428,7 @@ export default {
   'load.idle': 'Nothing due in the week',
   'load.late.one': '{n} late',
   'load.late.other': '{n} late',
-  'load.doneOf': '{done} of {total} done',
+  'load.doneOf': '{done} of {total} closed',
   'load.earlier': '+{n} earlier',
   'load.chip': '{name}: {what}',
   'load.tasksOf': 'Tasks of {name}, {dates}',

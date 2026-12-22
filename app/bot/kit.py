@@ -117,7 +117,10 @@ KIT_TOKEN_LABEL = "kit"
 # 28: TT-105 (the CLI's help and comments name no teammate and no board of theirs).
 # 29: TT-105 (the examples' boards and people are the template's: `general`, @ann_example).
 # 30: TT-106 / TT-107 (`create_board`, fifteen tools; `tasks board add`, `tasks team`).
-KIT_VERSION = 30
+# 31: the team's own (2026-12-22): a deadline always carries its year (`--deadline DD.MM`
+# is refused); `tasks update ID --parent ID|none` and update_task's `parent_id` move a
+# task between the levels of its board.
+KIT_VERSION = 31
 KIT_HEADER = "X-Team-Tasks-Kit"
 KIT_QUERY = "kit"
 

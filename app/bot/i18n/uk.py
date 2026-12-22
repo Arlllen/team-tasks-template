@@ -226,7 +226,7 @@ UK: Final[dict[str, str]] = {
     "wizard.assignees.selected": "Обрано: {names}",
     "wizard.deadline.prompt": "Дедлайн?",
     "wizard.deadline.hint": (
-        "Натисни кнопку або напиши дату: 30.09.2026, 2026-09-30, 30.09 або день тижня (пʼятниця)."
+        "Натисни кнопку або напиши дату з роком: 30.09.2026, 2026-09-30 або день тижня (пʼятниця)."
     ),
     "wizard.card.title": "Нова задача, перевір:",
     "wizard.card.board": "Дошка: {value}",
@@ -249,7 +249,7 @@ UK: Final[dict[str, str]] = {
     "wizard.empty_title": "Назва задачі не може бути порожньою. Надішли її текстом.",
     "wizard.too_long": "Назва задовга (довжина {length}, ліміт {limit}). Надішли коротшу.",
     "wizard.bad_date": (
-        "Не розумію дату. Напиши її як 30.09.2026, 2026-09-30, 30.09 або день тижня "
+        "Не розумію дату. Напиши її з роком: 30.09.2026 або 2026-09-30, або день тижня "
         "(пʼятниця), або натисни кнопку."
     ),
     "wizard.past": "Ця дата вже минула: {when}. Залишити?",
@@ -291,7 +291,7 @@ UK: Final[dict[str, str]] = {
     "status.Not Started": "Не розпочато",
     "status.Working on it": "В роботі",
     "status.Stuck": "Застрягло",
-    "status.Done": "Виконано",
+    "status.Done": "Закрито",
     "status.Repeating": "Повторюється",
     "notification.assigned_to_you": "Тебе призначили виконавцем: {ref}{by}",
     # TT-71: the site's history sentences (app/static/i18n/uk.js `event.*`, TT-69's

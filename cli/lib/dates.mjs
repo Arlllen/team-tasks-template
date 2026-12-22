@@ -1,12 +1,12 @@
-// tasks CLI: deadlines: DD.MM.YYYY, YYYY-MM-DD and DD.MM in, DD.MM.YYYY out.
+// tasks CLI: deadlines: DD.MM.YYYY and YYYY-MM-DD in, DD.MM.YYYY out.
 
-import { nonEmpty } from './config.mjs';
 import { UsageError } from './errors.mjs';
 
 // -------------------------------------------------------------------- dates
 
 // The API speaks YYYY-MM-DD, people write DD.MM.YYYY: --deadline takes both
-// (and DD.MM) and sends YYYY-MM-DD; human output prints DD.MM.YYYY.
+// and sends YYYY-MM-DD; human output prints DD.MM.YYYY. A date always carries
+// its year: DD.MM is refused.
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DATE_HINT = 'write DD.MM.YYYY (e.g. 30.01.2030) or YYYY-MM-DD (e.g. 2030-01-30)';
 
@@ -21,21 +21,6 @@ function isoDate(year, month, day) {
   return `${String(year).padStart(4, '0')}-${two(month)}-${two(day)}`;
 }
 
-// Today's local date as [year, month, day]. TASKS_TODAY=YYYY-MM-DD pins it:
-// the tests use it to check DD.MM on fixed calendars.
-function today() {
-  const pinned = process.env.TASKS_TODAY;
-  if (nonEmpty(pinned)) {
-    const m = ISO_DATE.exec(pinned);
-    if (!m || !isRealDay(+m[1], +m[2], +m[3])) {
-      throw new UsageError(`TASKS_TODAY must be a date YYYY-MM-DD, got "${pinned}"`);
-    }
-    return [+m[1], +m[2], +m[3]];
-  }
-  const now = new Date();
-  return [now.getFullYear(), now.getMonth() + 1, now.getDate()];
-}
-
 // A full date as written, YYYY-MM-DD or DD.MM.YYYY (one-digit day and month
 // in the dotted form), as [year, month, day]; null for anything else.
 function fullDate(value) {
@@ -46,10 +31,10 @@ function fullDate(value) {
 }
 
 // --deadline DATE -> "YYYY-MM-DD" for the API, or null for "none" where
-// `none` is allowed (update). DATE is DD.MM.YYYY, YYYY-MM-DD, or DD.MM: the
-// next such day counting from today (today included), this year or next. The
-// dotted forms take one-digit days and months. A malformed or impossible date
-// (31.02.2030) is a usage error, raised before config and any request.
+// `none` is allowed (update). DATE is DD.MM.YYYY or YYYY-MM-DD; the dotted
+// form takes one-digit days and months. A malformed or impossible date
+// (31.02.2030) or one without its year (30.01) is a usage error, raised
+// before config and any request.
 function parseDeadline(raw, { none = false } = {}) {
   const value = raw.trim();
   if (none && value === 'none') return null;
@@ -61,17 +46,11 @@ function parseDeadline(raw, { none = false } = {}) {
     if (!isRealDay(...full)) throw fail('is not a real day');
     return isoDate(...full);
   }
-  m = /^(\d{1,2})\.(\d{1,2})$/.exec(value);
-  if (!m) throw fail('is not a date');
-  const [day, month] = [+m[1], +m[2]];
-  // 2000 is a leap year, so 29.02 gets past this line and is placed below.
-  if (!isRealDay(2000, month, day)) throw fail('is not a real day');
-  const [year, thisMonth, thisDay] = today();
-  const ahead = month > thisMonth || (month === thisMonth && day >= thisDay);
-  for (const y of ahead ? [year, year + 1] : [year + 1]) {
-    if (isRealDay(y, month, day)) return isoDate(y, month, day);
-  }
-  throw fail(`has no next occurrence in ${year} or ${year + 1}`);
+  // A day without its year (DD.MM) is refused (the team, 2026-12-22): the year is
+  // never guessed, the person or the agent names it.
+  m = /^(\d{1,2})\.(\d{1,2})\.?$/.exec(value);
+  if (m) throw fail('has no year');
+  throw fail('is not a date');
 }
 
 // A deadline for people: YYYY-MM-DD -> DD.MM.YYYY; anything else as sent.
@@ -83,7 +62,7 @@ function deadlineText(value) {
 // ------------------------------------------------------------ weeks (TT-64)
 
 // A day given to load --week / --from / --to -> "YYYY-MM-DD": DD.MM.YYYY or
-// YYYY-MM-DD, as --deadline takes them (no DD.MM: a week is named in full). A
+// YYYY-MM-DD, as --deadline takes them. A
 // malformed or impossible day is a usage error, raised before any request.
 function parseDay(raw, flag) {
   const value = String(raw).trim();
