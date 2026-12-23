@@ -72,6 +72,8 @@ export default {
   'status.Stuck': 'Stuck',
   'status.Done': 'Closed',
   'status.Repeating': 'Repeating',
+  // The team's own status "Готово" (work finished, not yet closed by who asked) reads "Done" in English.
+  'status.Готово': 'Done',
 
   'filter.statusAny': 'Status: Any',
   'filter.labelAny': 'Label: Any',

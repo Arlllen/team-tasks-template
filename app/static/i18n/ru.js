@@ -78,6 +78,7 @@ export default {
   'status.Stuck': 'Застряло',
   'status.Done': 'Закрыто',
   'status.Repeating': 'Повторяется',
+  'status.Готово': 'Готово',
 
   'filter.statusAny': 'Все статусы',
   'filter.labelAny': 'Все метки',

@@ -76,6 +76,7 @@ export default {
   'status.Stuck': 'Застрягло',
   'status.Done': 'Закрито',
   'status.Repeating': 'Повторюється',
+  'status.Готово': 'Готово',
 
   'filter.statusAny': 'Усі статуси',
   'filter.labelAny': 'Усі мітки',

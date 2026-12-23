@@ -323,6 +323,8 @@ EN: Final[dict[str, str]] = {
     "status.Stuck": "Stuck",
     "status.Done": "Closed",
     "status.Repeating": "Repeating",
+    # The team's own status "Готово" (work finished, not yet closed) reads "Done" in English.
+    "status.Готово": "Done",
     # --- notifications (app/events.py) ---
     # TT-28 (F20): the assignment names who assigned ("does not say who assigned it").
     "notification.assigned_to_you": "Assigned to you: {ref}{by}",
