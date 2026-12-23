@@ -94,7 +94,7 @@ BUILTIN_COLORS: dict[str, str] = {
     "Not Started": "dark",
     "Working on it": "orange",
     "Stuck": "red",
-    "Done": "green",
+    "Done": "blue",
     "Repeating": "indigo",
 }
 assert tuple(BUILTIN_COLORS) == BUILTIN_STATUSES

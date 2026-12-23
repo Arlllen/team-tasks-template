@@ -120,7 +120,9 @@ KIT_TOKEN_LABEL = "kit"
 # 31: the team's own (2026-12-22): a deadline always carries its year (`--deadline DD.MM`
 # is refused); `tasks update ID --parent ID|none` and update_task's `parent_id` move a
 # task between the levels of its board.
-KIT_VERSION = 31
+# 32: the team's own (2026-12-23): the team page's agent rules say which status a finished
+# task takes (the team's "Готово"; Done is the asker's to set); the built-in Done is blue.
+KIT_VERSION = 32
 KIT_HEADER = "X-Team-Tasks-Kit"
 KIT_QUERY = "kit"
 

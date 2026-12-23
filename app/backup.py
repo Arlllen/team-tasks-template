@@ -43,6 +43,7 @@ from app.config import BACKUP_KEEP, DONE_STATUS, REPEATING_STATUS, STATUSES, Set
 from app.db import (
     BOARDS_ADMIN_MIGRATION,
     DIGEST_MIGRATION,
+    DONE_BLUE_MIGRATION,
     MICROSOFT_MIGRATION,
     PRIVATE_MIGRATION,
     TEAM_PAGE_MIGRATION,
@@ -327,6 +328,18 @@ def _upgrade_20_to_21(image: dict[str, Any]) -> dict[str, Any]:
     return {**image, "users": users, "teams_links": list(image.get("teams_links", []))}
 
 
+def _upgrade_done_blue(image: dict[str, Any]) -> dict[str, Any]:
+    """Migration DONE_BLUE_MIGRATION: the built-in `Done` wears its colour of today. The
+    caller's image is not changed."""
+    statuses = [
+        {**row, "color": BUILTIN_COLORS[DONE_STATUS]}
+        if row.get("name") == DONE_STATUS and row.get("builtin")
+        else dict(row)
+        for row in image.get("statuses", [])
+    ]
+    return {**image, "statuses": statuses}
+
+
 def _repeating(name: object) -> bool:
     """The name is "repeating" in some ASCII case (migration 22's `lower(name)`)."""
     return isinstance(name, str) and name.isascii() and name.lower() == "repeating"
@@ -453,6 +466,8 @@ def _upgrade_26_to_27(image: dict[str, Any]) -> dict[str, Any]:
 # `_upgrade_26_to_27` gives an older image's boards what the migration would have.
 # Migration TEAM_PAGE_MIGRATION (TT-107) added `team_page`: an older image restores with
 # nothing stored (the team file answers).
+# Migration DONE_BLUE_MIGRATION recoloured the built-in `Done`: `_upgrade_done_blue` gives
+# an older image's row the same colour.
 # Every migration needs its entry here, whatever the image
 # carries: the chain stops at the first missing one and no older image restores.
 # Images older than 5 are refused: migration 5 rewrote the boards themselves.
@@ -480,6 +495,7 @@ IMAGE_UPGRADES: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {
     MICROSOFT_MIGRATION - 1: lambda image: image,
     BOARDS_ADMIN_MIGRATION - 1: _upgrade_26_to_27,
     TEAM_PAGE_MIGRATION - 1: lambda image: image,
+    DONE_BLUE_MIGRATION - 1: _upgrade_done_blue,
 }
 
 # The image tables a migration seeds (5: the boards; 20, TT-38a: the four statuses; 22,

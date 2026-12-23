@@ -103,8 +103,8 @@
   --status-stuck-fill: #FF8576;        /* Asana red */
   --status-stuck-hover: #FF7263;
   --status-stuck-ink: #050505;
-  --status-done-fill: #82D990;         /* Asana green */
-  --status-done-hover: #6FCA7F;
+  --status-done-fill: #8DB8FF;         /* Asana blue (the palette's blue) */
+  --status-done-hover: #7EABF7;
   --status-done-ink: #050505;
   --status-repeating-fill: #B8ACFF;    /* TT-75: Asana indigo, the fifth built-in (ink 10.1:1) */
   --status-repeating-hover: #AD9EFF;   /* ink 8.8:1 */

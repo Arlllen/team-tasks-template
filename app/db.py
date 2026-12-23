@@ -886,6 +886,13 @@ MIGRATIONS: list[str] = [
     DELETE FROM sqlite_sequence
         WHERE name = 'admin_events' AND NOT EXISTS (SELECT 1 FROM admin_events);
     """,
+    # DONE_BLUE_MIGRATION: the built-in `Done` is blue (it was green): the team reads it
+    # as "closed", and keeps green for a status of its own. One row's colour, SQL alone:
+    # no rebuild, not in FOREIGN_KEYS_OFF, no hook. `IMAGE_UPGRADES[DONE_BLUE_MIGRATION - 1]`
+    # recolours the row of an older image the same way (app/backup.py).
+    """
+    UPDATE statuses SET color = 'blue' WHERE name = 'Done' AND builtin = 1;
+    """,
 ]
 # TT-79: the digest's migration is named through this constant everywhere (the image's
 # upgrade, the tests), never by its number: its number is its place in MIGRATIONS.
@@ -899,6 +906,8 @@ BOARDS_ADMIN_MIGRATION = 27  # TT-104, named the same way
 assert "shows_load" in MIGRATIONS[BOARDS_ADMIN_MIGRATION - 1]
 TEAM_PAGE_MIGRATION = 28  # TT-107, named the same way
 assert "team_page" in MIGRATIONS[TEAM_PAGE_MIGRATION - 1]
+DONE_BLUE_MIGRATION = 29  # the built-in Done's colour, named the same way
+assert "color = 'blue'" in MIGRATIONS[DONE_BLUE_MIGRATION - 1]
 
 
 def _backfill_mentions(conn: sqlite3.Connection) -> None:

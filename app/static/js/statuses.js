@@ -32,15 +32,15 @@ const BUILTIN_KEYS = {
   Stuck: 'stuck',
   Done: 'done',
 };
-const BUILTIN_COLORS = { 'Not Started': 'dark', Repeating: 'indigo', 'Working on it': 'orange', Stuck: 'red', Done: 'green' };
+const BUILTIN_COLORS = { 'Not Started': 'dark', Repeating: 'indigo', 'Working on it': 'orange', Stuck: 'red', Done: 'blue' };
 const BUILTIN_POSITIONS = { 'Not Started': 10, Repeating: 15, 'Working on it': 20, Stuck: 30, Done: 40 };
 // Asana's 16 hues (TT-37, _work/design/reference/asana-ui.md), in its picker's order: the
 // colours a status of the team's own may take (app/statuses.py PALETTE).
 export const PALETTE = ['none', 'red', 'orange', 'yellow-orange', 'yellow', 'yellow-green', 'green', 'blue-green', 'aqua', 'blue', 'indigo', 'purple', 'magenta', 'hot-pink', 'pink', 'cool-gray'];
 // The add row's first colour: the first of these no status wears yet, the hues farthest
-// from the built-ins' orange, red and green first (a second status added in a row gets
+// from the built-ins' orange, red and blue first (a second status added in a row gets
 // another colour without a click).
-const SUGGESTED = ['blue', 'purple', 'aqua', 'yellow', 'indigo', 'pink', 'blue-green', 'magenta', 'yellow-green', 'hot-pink', 'yellow-orange', 'cool-gray', 'none', 'red', 'orange', 'green'];
+const SUGGESTED = ['green', 'purple', 'yellow', 'pink', 'blue-green', 'magenta', 'yellow-green', 'hot-pink', 'yellow-orange', 'cool-gray', 'none', 'aqua', 'indigo', 'red', 'orange', 'blue'];
 
 let source = () => null;
 
